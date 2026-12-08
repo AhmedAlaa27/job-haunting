@@ -52,7 +52,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	// ponytail: check-then-insert isn't atomic; two simultaneous first sign-ups could both pass. Fine for one owner.
-	user := models.User{Name: form.Name, Email: form.Email, Password: hashed}
+	user := models.User{Name: form.Name, Email: form.Email, Password: &hashed}
 	if err := model.Create(r, &user); err != nil {
 		return web.Fail(err)
 	}

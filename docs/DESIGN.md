@@ -313,7 +313,8 @@ _ = rate.Clear(r, key)
      - **No user:** create one with `email_verified_at = now`, `provider` and `provider_id` (`password` stays NULL) [S6]. *(Only possible while registration is still open.)*
      - **User exists and is verified:** link it by storing `provider` and `provider_id`. **Keep the password.**
      - **User exists but is NOT verified:** **refuse to link.** Redirect to `/login` with: *"Log in with your password and verify your email before using Google sign-in."*
-- Then `auth.Login(r, user, true)` → `auth.RedirectIntended("/")`.
+- Then `auth.Login(r, user, true)` → `auth.RedirectIntendedRoute("dashboard")`.
+- ✅ **Built (M2):** `handlers/sociallogin`. The verified Google email is lowercased before the lookup, to match the stored emails. While M2–M7 have no calendar flow, the callback stays in the guest group; M8 moves it out (§9.4). Tests use `client.FakeSocial` / `FakeSocialDenied`. A Google-only account (NULL password) is rejected by the password form, not a crash. The users migration added `provider`, `provider_id` and a nullable `password` (SQLite rebuilds the table; indexes are kept). `timezone` (§7.1) comes with the first page that displays dates.
 
 **Why we changed the docs' example:** the docs' code clears the password (`password = nil`) and marks the email verified whenever it links an **unverified** account [S6-b]. It does this to block a real attack: someone registers with another person's address and their own password, then keeps using that password after the real owner links their Google account [S6-b]. Clearing the password also logs out every session and remember cookie made with it [S6-b].
 For the owner, that behaviour would **silently delete the password login**. The fix keeps the security property (an unverified account's password never survives a Google link) without deleting a password the owner set. Requirement: verify the email at registration (§6.2).

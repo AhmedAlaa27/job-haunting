@@ -35,6 +35,12 @@ export default function Login({ canRegister }: { canRegister: boolean }) {
                     </>
                 )}
             </Form>
+            <a
+                href="/auth/google/redirect"
+                className="rounded-md border border-gray-300 px-4 py-2 text-center text-sm font-medium hover:bg-gray-50"
+            >
+                Continue with Google
+            </a>
             <nav className="flex justify-between text-sm text-gray-700">
                 <Link href="/forgot-password" className="hover:underline">
                     Forgot your password?

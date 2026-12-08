@@ -15,6 +15,7 @@ import (
 	"app/handlers/passwordresets"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
+	"app/handlers/sociallogin"
 	"app/handlers/verificationlinks"
 )
 
@@ -31,6 +32,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/reset-password/{token}", passwordresets.Create).Name("password.reset")
 		route.Post("/reset-password", passwordresets.Store).
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("password-resets"))
+
+		route.Get("/auth/google/redirect", sociallogin.Redirect)
+		// ponytail: guests only for now; M8 moves the callback out of this group to branch on calendar connects (§9.4).
+		route.Get("/auth/google/callback", sociallogin.Callback)
 	})
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
