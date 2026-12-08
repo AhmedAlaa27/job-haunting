@@ -138,8 +138,8 @@ One user (me). Registration closes after the first account is created. All data 
 
 **How**
 
-- Laravel Go's SQLite driver is `modernc.org/sqlite`, which is pure Go. Laravel creates the file on the first query and turns on foreign key constraints. Example: `DATABASE_URL=sqlite:storage/app/database.sqlite` [S2-b].
-- Production settings: WAL mode, `busy_timeout`, `synchronous=NORMAL` (typical set: `journal_mode=WAL`, `busy_timeout=5000`, `synchronous=NORMAL`) [S22]. ⚠️ **VERIFY** how to set these pragmas in Laravel Go: the guide mentions only foreign keys [S2-b].
+- Laravel Go's SQLite driver is `modernc.org/sqlite`, which is pure Go. Laravel creates the file on the first query and turns on foreign key constraints. The installed docs use `DATABASE_URL=sqlite:storage/database.sqlite` (v0.2.0 `installation.md`, `database.md`).
+- Production settings: WAL mode, `busy_timeout`, `synchronous=NORMAL` (typical set: `journal_mode=WAL`, `busy_timeout=5000`, `synchronous=NORMAL`) [S22]. ✅ **Verified (M0):** the v0.2.0 SQLite driver already sets `journal_mode(wal)` (file databases only), `busy_timeout(5000)`, `foreign_keys(1)` and `_txlock=immediate` on every connection. `synchronous=NORMAL` is added through the documented `cfg.Database.Init` hook in `bootstrap/app.go`'s `configure` function. Checked on the app's pool: `journal_mode=wal`, `busy_timeout=5000`, `synchronous=1` (NORMAL).
 - Migrations run inside transactions on PostgreSQL and SQLite [S2].
 
 **Pros**
@@ -153,7 +153,7 @@ One user (me). Registration closes after the first account is created. All data 
 - Single writer. That's fine for one user, but writes must take turns [S20].
 - SQLite fails on network filesystems, across more than one app server, and under heavy write traffic that can't take turns [S20]. So it must run on **one server with local disk**; a multi-instance or scale-to-zero platform is a poor match.
 - Backups are your own job (see §17.5).
-- ⚠️ **VERIFY** that the `database` queue driver works on SQLite. The guide's worker shows jobs coming from `database:default` but doesn't say whether that was on SQLite [S2-b].
+- ✅ **Verified (M0):** the `database` queue driver works on SQLite. A job dispatched with `queue.Dispatch` was stored in the `jobs` table, and `queue:work` (`database:default`) ran it with no failed jobs.
 
 ### 4.3 Frontend: Inertia.js + React + TypeScript
 
@@ -241,7 +241,7 @@ The compiled binary itself provides `route:list`, `queue:work` and `schedule:run
                          │             ▼              │ Queue worker            │  │
                          │  ┌──────────────────────┐  │ (./app queue:work)      │──┼──► Google Calendar API
                          │  │ SQLite (WAL)         │◄─┤ SyncReminder, mail jobs │  │    (app-created calendar)
-                         │  │ storage/app/*.sqlite │  └─────────────────────────┘  │
+                         │  │ storage/*.sqlite     │  └─────────────────────────┘  │
                          │  └──────────┬───────────┘                               │
                          └─────────────┼───────────────────────────────────────────┘
                                        └──► backups (Litestream → object storage, or .backup)
@@ -274,11 +274,13 @@ limit := rate.PerMinute(5)
 key := "login:" + strings.ToLower(form.Email) + "|" + r.IP()
 if _, err := rate.Check(r, key, limit); err != nil { /* return "Too many login attempts" */ }
 if err := auth.Attempt(r, form.Email, form.Password, form.Remember); err != nil {
-    _, _ = rate.Hit(r, key, limit)
+    _ = rate.Hit(r, key, limit)
     return web.Fail(err)
 }
 _ = rate.Clear(r, key)
 ```
+
+> In v0.2.0, `rate.Hit` returns only `error`. The authentication docs' example (`_, _ = rate.Hit(...)`) doesn't compile (checked in M0).
 
 - **Registration closes after the first user.** `POST /register` returns 404 or 403 once a user exists. *Why:* it's a single-user app, and this also removes the account pre-registration attack described in §6.3.
 - **Password reset:** follow the passwords guide at `laravel.com/go/docs/passwords` (it's linked from the social-login docs [S6-b]). This is also how a Google-only account can add a password later.
@@ -302,7 +304,8 @@ _ = rate.Clear(r, key)
 
 - Create a **Web application** OAuth client in Google Cloud. Add `/auth/google/callback` (and `http://localhost:8000/auth/google/callback` for development) as redirect URIs. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 - `GET /auth/google/redirect` → `social.Redirect(r, social.Google)`.
-- `GET /auth/google/callback` → `social.User(r)` returns a `*social.Profile`. Handle `social.ErrDenied` by redirecting to `/login`.
+- The package is `go.laravel.com/auth/social` (checked in M0).
+- `GET /auth/google/callback` → `social.User(r, social.Google)` returns a `*social.Profile`. Handle `social.ErrDenied` by redirecting to `/login`.
 - `findOrCreateUser(profile)`:
   1. Look up by `(provider, provider_id)`, never by email alone [S6].
   2. If there's no match, require `profile.VerifiedEmail()`. If it's empty, redirect to `/login` with a message [S6].
@@ -568,7 +571,8 @@ Delete reminder ─► sync_status=deleting ─► DeleteReminderEvent job ─�
 - One FTS5 table, `search_documents(kind UNINDEXED, ref_id UNINDEXED, title, body)`, holding one row per application, company, contact and note event.
 - Keep it in sync **from application code in the same transaction** as each write. An FTS index can be kept up to date either with triggers or by having the app update both tables together [S19-b]. App code is chosen because it's easier to debug and test in Go than SQL triggers.
 - Query with `MATCH`, `bm25()` ranking and prefix search (`term*`) for search-as-you-type.
-- ⚠️ **VERIFY** that the `modernc.org/sqlite` build used by Laravel Go has FTS5 enabled (create the virtual table in a test).
+- ✅ **Verified (M0):** FTS5 is enabled in the bundled `modernc.org/sqlite`. In a test, `CREATE VIRTUAL TABLE ... USING fts5`, an insert, and a prefix `MATCH 'paym*'` with `bm25()` all worked.
+- Laravel Go's built-in `search` package was not chosen. Its `database` engine uses only `LIKE` matching on SQLite (its full-text ranking covers PostgreSQL, MySQL and MariaDB), so FTS5 stays the plan.
 
 **Pros:** fast and ranked, no extra infrastructure. **Cons:** a second write per change, and the index must be rebuilt if it ever gets out of sync. Add a `search:rebuild` console command (custom commands implement `Name`, `Description`, `Run` [S2]).
 
@@ -633,7 +637,7 @@ Notes
 - `route.Resource` registers the full CRUD set; `route.Singleton` covers a one-of-a-kind resource such as settings [S8].
 - Middleware can be applied to a whole group, and a single route can opt out with `.Without(...)` [S8].
 - Named routes plus `urls.Route` / `web.RedirectRoute` for redirects [S8].
-- ⚠️ **VERIFY** the exact import path and name of `RedirectIfAuthenticated` in the current version. The routing page doesn't mention it; the auth overview lists `auth.RedirectIfAuthenticated{}` [S2].
+- ✅ **Verified (M0):** `auth.RedirectIfAuthenticated{}`, `auth.Authenticate{}` and `auth.RequireVerifiedEmail{}` are structs in `go.laravel.com/auth`. `routing.Resource` and `routing.Singleton` have the handler fields used above.
 
 ---
 
@@ -701,7 +705,7 @@ storage/                  SQLite file, logs
 | `SyncReminder` | reminder created or updated | yes, with backoff | insert or patch the event |
 | `DeleteReminderEvent` | reminder deleted | yes | delete the event, then the row |
 
-- Use the database queue driver; it needs no extra infrastructure (⚠️ **VERIFY** on SQLite; see §4.2).
+- Use the database queue driver; it needs no extra infrastructure (✅ verified on SQLite in M0; see §4.2).
 - During development, `laravel dev` runs the server, the queue worker and Vite together [S2].
 
 ---
@@ -712,7 +716,7 @@ storage/                  SQLite file, logs
 APP_ENV=local|production
 APP_KEY=...                       # required in production [S2]
 SERVER_HOST=...                   # required in production [S2]
-DATABASE_URL=sqlite:storage/app/database.sqlite
+DATABASE_URL=sqlite:storage/database.sqlite
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 # GOOGLE_REDIRECT_URI=/auth/google/callback   # only if customised [S6]
@@ -791,10 +795,10 @@ Each milestone ends with passing tests and a working demo.
 
 | # | Item | Why it matters | When |
 | --- | --- | --- | --- |
-| V1 | Current Laravel Go version and API names (e.g. `RedirectIfAuthenticated`, `social.*`, `rate.*`) | 0.x beta APIs change [S2] | M0 |
-| V2 | How to set SQLite pragmas (WAL, busy_timeout) | the guide mentions only foreign keys [S2-b] | M0 |
-| V3 | `database` queue driver on SQLite | unconfirmed in the guide [S2-b] | M0 |
-| V4 | FTS5 available in the bundled SQLite driver | search depends on it | M7 |
+| V1 | Current Laravel Go version and API names (e.g. `RedirectIfAuthenticated`, `social.*`, `rate.*`) | 0.x beta APIs change [S2] | M0 ✅ v0.2.0 (latest). All names exist. Differences: `social` is `go.laravel.com/auth/social`; `social.User(r, provider)` takes the provider; `rate.Hit` returns only `error` (the docs' example is wrong); `hash.Make`, `rate.*` and `queue.Dispatch` take a `context.Context` (a `*web.Request` works). |
+| V2 | How to set SQLite pragmas (WAL, busy_timeout) | the guide mentions only foreign keys [S2-b] | M0 ✅ The driver sets WAL and busy_timeout=5000; `cfg.Database.Init` adds `synchronous=NORMAL` (§4.2) |
+| V3 | `database` queue driver on SQLite | unconfirmed in the guide [S2-b] | M0 ✅ dispatched → stored in `jobs` → run by `queue:work` |
+| V4 | FTS5 available in the bundled SQLite driver | search depends on it | M0 ✅ create, insert, prefix `MATCH` and `bm25()` all work |
 | V5 | `calendar.app.created` accepted by `calendars.insert` + `events.insert` | the scope isn't confirmed on the `events.insert` reference [S16] | M8 |
 | V6 | `access_type=offline` via `social.Options.Params` returns a refresh token | not stated in the docs [S6-c] | M8 |
 | V7 | Calendar scope sensitivity + publishing to production unverified for one user | avoids the 7-day expiry [S17] | M8 |
