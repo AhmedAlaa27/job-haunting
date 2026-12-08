@@ -586,21 +586,24 @@ Shown in Laravel Go routing style [S8]. Handler package names are suggestions.
 func Web(route *routing.Router, cfg *config.Config) {
     // Guests only
     route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
-        route.Get("/login", authh.ShowLogin)
-        route.Post("/login", authh.Login)                 // rate-limited (§6.1)
-        route.Get("/register", authh.ShowRegister)        // 404 once a user exists
-        route.Post("/register", authh.Register)
-        // password reset routes per laravel.com/go/docs/passwords
+        route.Get("/login", sessions.Create).Name("login")
+        route.Post("/login", sessions.Store)                     // rate-limited (§6.1)
+        route.Get("/register", registrations.Create).Name("register") // 404 once a user exists
+        route.Post("/register", registrations.Store)
+        route.Get("/forgot-password", passwordresetlinks.Create).Name("password.request")
+        route.Post("/forgot-password", passwordresetlinks.Store)  // throttled
+        route.Get("/reset-password/{token}", passwordresets.Create).Name("password.reset")
+        route.Post("/reset-password", passwordresets.Store)       // throttled
         route.Get("/auth/google/redirect", sociallogin.Redirect)
     })
     route.Get("/auth/google/callback", sociallogin.Callback) // branches: login vs calendar (§9.4)
 
     // Logged in
     route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
-        route.Post("/logout", authh.Logout)
-        route.Get("/email/verify", verification.Notice).Name("verification.notice")
-        route.Post("/email/verification-notification", verification.Resend)
-        route.Get("/email/verify/{id}/{hash}", verification.Verify).Name("verification.verify")
+        route.Post("/logout", sessions.Destroy).Name("logout")
+        route.Get("/email/verify", emailverification.Show).Name("verification.notice")
+        route.Post("/email/verification-notification", verificationlinks.Store) // throttled
+        route.Get("/email/verify/{id}/{hash}", verificationlinks.Show).Name("verification.verify") // throttled
 
         // Logged in + verified
         route.Middleware(auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
@@ -654,7 +657,8 @@ database/
   seeders/                owner user (verified), demo data for development
   factories/
 handlers/
-  authh/ sociallogin/ verification/ dashboard/ applications/ notes/
+  sessions/ registrations/ passwordresetlinks/ passwordresets/ emailverification/ verificationlinks/
+  sociallogin/ dashboard/ applications/ notes/
   appcontacts/ reminders/ companies/ contacts/ search/ settings/ calendar/
 jobs/                     sync_reminder.go, delete_reminder_event.go
 models/                   user.go company.go application.go application_event.go
@@ -803,7 +807,7 @@ Each milestone ends with passing tests and a working demo.
 | V6 | `access_type=offline` via `social.Options.Params` returns a refresh token | not stated in the docs [S6-c] | M8 |
 | V7 | Calendar scope sensitivity + publishing to production unverified for one user | avoids the 7-day expiry [S17] | M8 |
 | V8 | One Google callback URL serving both intents (login / calendar) | `GOOGLE_REDIRECT_URI` is a single path [S6] | M8 |
-| V9 | Password reset API (`laravel.com/go/docs/passwords`) | needed for M1 and Google-only accounts | M1 |
+| V9 | Password reset API (`laravel.com/go/docs/passwords`) | needed for M1 and Google-only accounts | M1 ✅ `auth.SendResetLink[User]` and `auth.ResetPassword[User]`. Tokens are stored in the default cache store, are single-use, last 60 minutes, and are rate-limited to one link per minute. The route must be named `password.reset` and take `{token}`. Tested end to end. |
 | V10 | Whether `public/` can also be embedded in the binary (optional) | a truly single-file deploy | M9 |
 
 ---

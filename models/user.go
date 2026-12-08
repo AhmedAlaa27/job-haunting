@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/mail"
+	"go.laravel.com/model"
 )
 
 type User struct {
@@ -20,4 +22,17 @@ type User struct {
 
 func CurrentUser(ctx context.Context) *User {
 	return auth.User[User](ctx)
+}
+
+// MailAddress makes User a mail recipient, for verification and password reset emails.
+func (u User) MailAddress() mail.Address {
+	return mail.Address{Name: u.Name, Email: u.Email}
+}
+
+// CanRegister reports whether sign-up is still open: this is a single-user app,
+// so registration closes once the first account exists.
+func CanRegister(ctx context.Context) (bool, error) {
+	exists, err := model.Query[User]().Exists(ctx)
+
+	return !exists, err
 }
