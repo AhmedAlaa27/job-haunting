@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/tracking"
 )
 
 // ApplicationForm holds the fields both the create and edit forms send.
@@ -75,17 +76,63 @@ func (f *StoreApplication) Rules() validation.Rules {
 	return validation.For(f, fields...)
 }
 
+// Filters are the list's query-string options. Invalid values are dropped, which
+// shows the unfiltered list instead of an error (r.Query is lenient on purpose).
+type Filters struct {
+	Status   models.Status   `json:"status"`
+	Source   models.Source   `json:"source"`
+	WorkMode models.WorkMode `json:"work_mode"`
+	Archived bool            `json:"archived"`
+	// Sort is "updated" (the default: latest activity first) or "applied".
+	Sort string `json:"sort"`
+}
+
+func (f *Filters) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Status, rule.In(models.Statuses...)),
+		rule.Field(&f.Source, rule.In(models.Sources...)),
+		rule.Field(&f.WorkMode, rule.In(models.WorkModes...)),
+		rule.Field(&f.Sort, rule.In("updated", "applied")),
+	)
+}
+
 func Index(r *web.Request) *web.Response {
-	applications, err := model.Query[models.Application]().
-		WhereEq("user_id", models.CurrentUser(r).ID).
-		With("company").
-		Latest("updated_at").
-		Get(r)
+	filters, err := r.Query[Filters]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Applications/Index", inertia.Props{"applications": applications})
+	query := model.Query[models.Application]().
+		WhereEq("user_id", models.CurrentUser(r).ID).
+		With("company")
+	if filters.Status != "" {
+		query = query.WhereEq("status", filters.Status)
+	}
+	if filters.Source != "" {
+		query = query.WhereEq("source", filters.Source)
+	}
+	if filters.WorkMode != "" {
+		query = query.WhereEq("work_mode", filters.WorkMode)
+	}
+	if filters.Archived {
+		query = query.WhereNotNull("archived_at")
+	} else {
+		query = query.WhereNull("archived_at")
+	}
+	if filters.Sort == "applied" {
+		// SQLite sorts NULL lowest, so applications without a date come last.
+		query = query.Latest("applied_at")
+	}
+
+	applications, err := query.Latest("updated_at").Latest("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Applications/Index", inertia.Props{
+		"applications": applications,
+		"filters":      filters,
+	})
 }
 
 func Create(r *web.Request) *web.Response {
@@ -99,19 +146,11 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	user := models.CurrentUser(r)
-	now := date.Now(r)
-	application := models.Application{
-		UserID:          user.ID,
-		Status:          form.Status,
-		StatusChangedAt: now,
-	}
+	application := models.Application{UserID: user.ID, Status: form.Status}
 	form.apply(&application)
-	if application.Status == models.StatusApplied && application.AppliedAt == nil {
-		application.AppliedAt = new(date.Today(r))
-	}
 
-	// ponytail: position stays 0 and no "created" timeline event is written yet;
-	// M4's tracking package takes over creation, ordering and events.
+	// Creating the company and the application together means a failure leaves neither.
+	// tracking.CreateApplication's own transaction nests inside this one.
 	err = db.Transaction(r, func(ctx context.Context) error {
 		company, err := firstOrCreateCompany(ctx, user.ID, form.Company)
 		if err != nil {
@@ -119,7 +158,7 @@ func Store(r *web.Request) *web.Response {
 		}
 		application.CompanyID = company.ID
 
-		return model.Create(ctx, &application)
+		return tracking.CreateApplication(ctx, &application)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -137,6 +176,12 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	if err := model.Load(r, &application, "company"); err != nil {
+		return web.Fail(err)
+	}
+	err = model.LoadQuery(r, &application, "events", func(q *model.Builder[models.ApplicationEvent]) *model.Builder[models.ApplicationEvent] {
+		return q.Latest("occurred_at").Latest("id")
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

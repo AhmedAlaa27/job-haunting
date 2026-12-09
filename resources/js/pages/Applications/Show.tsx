@@ -1,6 +1,9 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form, Link, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 
-import StatusBadge from '@/components/StatusBadge';
+import NoteForm from '@/components/NoteForm';
+import StatusSelect from '@/components/StatusSelect';
+import Timeline from '@/components/Timeline';
 import AppLayout from '@/layouts/AppLayout';
 import { type Application, employmentTypeLabels, salaryPeriodLabels, sourceLabels, workModeLabels } from '@/types';
 
@@ -14,7 +17,11 @@ function salary(a: Application): string | null {
     return `${range} ${a.salary_currency ?? ''}${period}`.trim();
 }
 
+const tabs = { overview: 'Overview', timeline: 'Timeline' } as const;
+
 export default function ApplicationShow({ application: a }: { application: Application }) {
+    const timeZone = usePage().props.user?.timezone ?? 'UTC';
+    const [tab, setTab] = useState<keyof typeof tabs>('overview');
     const details: [string, string | null][] = [
         ['Source', sourceLabels[a.source]],
         ['Location', a.location],
@@ -33,6 +40,12 @@ export default function ApplicationShow({ application: a }: { application: Appli
                     <Link href={`/applications/${a.id}/edit`} className="text-sm text-gray-700 hover:underline">
                         Edit
                     </Link>
+                    {/* Archiving is a sub-resource: POST creates the archive, DELETE removes it. */}
+                    <Form action={`/applications/${a.id}/archive`} method={a.archived_at ? 'delete' : 'post'}>
+                        <button type="submit" className="text-sm text-gray-700 hover:underline">
+                            {a.archived_at ? 'Unarchive' : 'Archive'}
+                        </button>
+                    </Form>
                     <Form
                         action={`/applications/${a.id}`}
                         method="delete"
@@ -49,27 +62,58 @@ export default function ApplicationShow({ application: a }: { application: Appli
                 <Link href={`/companies/${a.company_id}`} className="font-medium hover:underline">
                     {a.company?.name}
                 </Link>
-                <StatusBadge status={a.status} />
+                <StatusSelect application={a} />
+                {a.archived_at && (
+                    <span className="rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-700">
+                        Archived
+                    </span>
+                )}
                 {a.job_url && (
                     <a href={a.job_url} target="_blank" rel="noreferrer" className="text-gray-700 underline">
                         Job posting
                     </a>
                 )}
             </div>
-            <dl className="grid gap-x-6 gap-y-3 rounded-lg border border-gray-200 bg-white p-6 text-sm sm:grid-cols-2">
-                {details.map(([term, value]) => (
-                    <div key={term}>
-                        <dt className="text-gray-600">{term}</dt>
-                        <dd>{value ?? '—'}</dd>
-                    </div>
+            <div role="tablist" className="flex gap-4 border-b border-gray-200 text-sm">
+                {Object.entries(tabs).map(([key, label]) => (
+                    <button
+                        key={key}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === key}
+                        onClick={() => setTab(key as keyof typeof tabs)}
+                        className="-mb-px border-b-2 border-transparent px-1 py-2 text-gray-600 aria-selected:border-gray-900 aria-selected:font-medium aria-selected:text-gray-900"
+                    >
+                        {label}
+                    </button>
                 ))}
-            </dl>
-            {a.job_description && (
-                <section className="flex flex-col gap-2">
-                    <h2 className="font-medium">Job description</h2>
-                    <p className="rounded-lg border border-gray-200 bg-white p-6 text-sm whitespace-pre-wrap">
-                        {a.job_description}
-                    </p>
+            </div>
+            {tab === 'timeline' && (
+                <section role="tabpanel" className="flex flex-col gap-6">
+                    <div className="rounded-lg border border-gray-200 bg-white p-6">
+                        <NoteForm applicationId={a.id} timeZone={timeZone} />
+                    </div>
+                    <Timeline applicationId={a.id} events={a.events ?? []} timeZone={timeZone} />
+                </section>
+            )}
+            {tab === 'overview' && (
+                <section role="tabpanel" className="flex flex-col gap-6">
+                    <dl className="grid gap-x-6 gap-y-3 rounded-lg border border-gray-200 bg-white p-6 text-sm sm:grid-cols-2">
+                        {details.map(([term, value]) => (
+                            <div key={term}>
+                                <dt className="text-gray-600">{term}</dt>
+                                <dd>{value ?? '—'}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                    {a.job_description && (
+                        <section className="flex flex-col gap-2">
+                            <h2 className="font-medium">Job description</h2>
+                            <p className="rounded-lg border border-gray-200 bg-white p-6 text-sm whitespace-pre-wrap">
+                                {a.job_description}
+                            </p>
+                        </section>
+                    )}
                 </section>
             )}
         </AppLayout>

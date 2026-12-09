@@ -10,9 +10,12 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/applications"
+	"app/handlers/applicationstatus"
+	"app/handlers/archives"
 	"app/handlers/companies"
 	"app/handlers/dashboard"
 	"app/handlers/emailverification"
+	"app/handlers/notes"
 	"app/handlers/passwordresetlinks"
 	"app/handlers/passwordresets"
 	"app/handlers/registrations"
@@ -56,6 +59,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 				Show: applications.Show, Edit: applications.Edit, Update: applications.Update,
 				Destroy: applications.Destroy,
 			})
+			route.Patch("/applications/{application}/status", applicationstatus.Update)
+			route.Post("/applications/{application}/archive", archives.Store)
+			route.Delete("/applications/{application}/archive", archives.Destroy)
+			route.Post("/applications/{application}/notes", notes.Store)
+			route.Patch("/applications/{application}/notes/{event}", notes.Update)
+			route.Delete("/applications/{application}/notes/{event}", notes.Destroy)
 			route.Resource("companies", routing.Resource{
 				Index: companies.Index, Create: companies.Create, Store: companies.Store,
 				Show: companies.Show, Edit: companies.Edit, Update: companies.Update,

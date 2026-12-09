@@ -4,6 +4,8 @@ export interface User {
     name: string;
     email: string;
     email_verified_at: string | null;
+    // IANA name, e.g. "Africa/Cairo". The UI shows every timestamp in this zone.
+    timezone: string;
     created_at: string;
     updated_at: string;
 }
@@ -88,5 +90,21 @@ export interface Application {
     applied_at: string | null;
     resume_version: string | null;
     job_description: string | null;
+    archived_at: string | null;
+    updated_at: string;
     company?: Company;
+    events?: ApplicationEvent[];
+}
+
+export type EventType = 'created' | 'status_change' | 'note' | 'interview' | 'reminder' | 'contact_linked';
+
+// Mirrors models.ApplicationEvent's JSON: one entry on an application's timeline.
+export interface ApplicationEvent {
+    id: number;
+    type: EventType;
+    from_status: Status | null;
+    to_status: Status | null;
+    title: string | null;
+    body: string | null;
+    occurred_at: string;
 }

@@ -459,7 +459,8 @@ Keep the password hash and remember token out of JSON and page props with `json:
   - **Company picker:** the application form has one "Company" text field with a `<datalist>` of the user's companies. The handler finds that company by name, ignoring case, or creates it in the same transaction as the application. Company names are unique per user, ignoring case.
   - **Deleting a company** that still has applications is refused with a message; the foreign key is `RESTRICT` as a backstop. Contacts' `company_id` is set to NULL instead.
   - **Status:** chosen once, on the create form (starting at `applied` fills `applied_at` with today). The edit form has no status field; status changes belong to M4's `tracking/` package.
-  - **Not yet:** new applications get `position = 0` and no `created` event until M4 moves creation into `tracking/`. `users.timezone` comes with the first page that shows timestamps.
+  - **Since M4:** creation goes through `tracking.CreateApplication` (a `created` event, top of its column). `users.timezone` exists (default `Africa/Cairo`); the UI formats every timestamp in it, and "today" for `applied_at` is the user's today.
+  - ⚠️ **Gotcha (checked in M4):** `model.Update(ctx, &m, values)` writes only the values that differ from `m`'s current fields, then copies them onto `m`. Never assign the new values to `m` before calling it, or nothing is written.
 
 ---
 
@@ -494,9 +495,13 @@ Keep the password hash and remember token out of JSON and page props with `json:
 
 `position` orders cards within a column. On drop, the handler sets the moved card's position and re-numbers that column inside the same transaction. That's simple and fine at personal scale.
 
+✅ **Built (M4):** position 0 is the top. New, moved-in and unarchived cards go to the top unless a position is given. Archived cards are left out of the numbering, so positions match what the board shows. Renumbering writes through `db.Table`, not `model.Query`, because the model query would bump every card's `updated_at`, which the list shows as "last activity".
+
 ### 8.4 Where the logic lives
 
 A small `tracking/` package (e.g. `tracking.MoveApplication`, `tracking.AddNote`) owns "update the status + write the event + re-order". Handlers stay thin, and the rule exists in exactly one place.
+
+✅ **Built (M4):** `CreateApplication`, `MoveApplication(ctx, app, status, position)`, `Archive`, `Unarchive`, `AddNote`, `UpdateNote` and `DeleteNote`, each in one transaction. Moving within the same column writes no event. Notes touch the application's `updated_at`. `UpdateNote`/`DeleteNote` refuse other event types (`tracking.ErrNotANote`), and the notes handler 404s for them too. Unit tests live in `tracking/tracking_test.go`.
 
 ---
 
@@ -674,7 +679,7 @@ handlers/
 jobs/                     sync_reminder.go, delete_reminder_event.go
 models/                   user.go company.go application.go application_event.go
                           contact.go reminder.go google_connection.go
-tracking/                 status.go (transitions + events + ordering in one tx), search_index.go
+tracking/                 status.go (transitions + events + ordering in one tx), notes.go, search_index.go
 services/                 services.go: shared deps built once at startup (Calendar client)
 resources/
   css/app.css             Tailwind v4 entry

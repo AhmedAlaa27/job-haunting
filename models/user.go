@@ -20,6 +20,7 @@ type User struct {
 	RememberToken *string          `json:"-"`
 	Provider      *social.Provider `json:"provider"`
 	ProviderID    *string          `json:"-"`
+	Timezone      string           `json:"timezone" db:",default"`
 	CreatedAt     time.Time        `json:"created_at"`
 	UpdatedAt     time.Time        `json:"updated_at"`
 }
@@ -31,6 +32,17 @@ func CurrentUser(ctx context.Context) *User {
 // MailAddress makes User a mail recipient, for verification and password reset emails.
 func (u User) MailAddress() mail.Address {
 	return mail.Address{Name: u.Name, Email: u.Email}
+}
+
+// Location is the user's timezone, for showing times and for deciding what "today" is.
+// An unknown name falls back to UTC rather than failing the request.
+func (u User) Location() *time.Location {
+	loc, err := time.LoadLocation(u.Timezone)
+	if err != nil {
+		return time.UTC
+	}
+
+	return loc
 }
 
 // CanRegister reports whether sign-up is still open: this is a single-user app,
