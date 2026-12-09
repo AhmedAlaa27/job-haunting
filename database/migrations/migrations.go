@@ -14,4 +14,6 @@ var All = []db.Migration{
 	{Name: "2026_12_09_084537_add_timezone_to_users_table", Run: addTimezoneToUsersTable},
 	{Name: "2026_12_09_091744_create_application_contacts_table", Run: createApplicationContactsTable},
 	{Name: "2026_12_09_092608_create_search_documents_table", Run: createSearchDocumentsTable},
+	{Name: "2026_12_09_151759_create_google_connections_table", Run: createGoogleConnectionsTable},
+	{Name: "2026_12_09_151802_create_reminders_table", Run: createRemindersTable},
 }

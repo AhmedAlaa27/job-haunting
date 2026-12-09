@@ -13,6 +13,7 @@ import (
 	"app/handlers/applications"
 	"app/handlers/applicationstatus"
 	"app/handlers/archives"
+	"app/handlers/calendarconnections"
 	"app/handlers/companies"
 	"app/handlers/contacts"
 	"app/handlers/dashboard"
@@ -21,8 +22,11 @@ import (
 	"app/handlers/passwordresetlinks"
 	"app/handlers/passwordresets"
 	"app/handlers/registrations"
+	"app/handlers/reminderretries"
+	"app/handlers/reminders"
 	"app/handlers/search"
 	"app/handlers/sessions"
+	"app/handlers/settings"
 	"app/handlers/sociallogin"
 	"app/handlers/verificationlinks"
 )
@@ -42,9 +46,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Middleware(middleware.ThrottlePerMinute(6).WithBucket("password-resets"))
 
 		route.Get("/auth/google/redirect", sociallogin.Redirect)
-		// ponytail: guests only for now; M8 moves the callback out of this group to branch on calendar connects (§9.4).
-		route.Get("/auth/google/callback", sociallogin.Callback)
 	})
+	// Not guests-only: calendar connects come back here too, while signed in (§9.4).
+	route.Get("/auth/google/callback", sociallogin.Callback)
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy).Name("logout")
@@ -71,6 +75,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Delete("/applications/{application}/notes/{event}", notes.Destroy)
 			route.Post("/applications/{application}/contacts", appcontacts.Store)
 			route.Delete("/applications/{application}/contacts/{contact}", appcontacts.Destroy)
+			route.Prefix("/applications/{application}").Name("applications.").
+				Resource("reminders", routing.Resource{Store: reminders.Store, Update: reminders.Update, Destroy: reminders.Destroy})
+			route.Post("/reminders/{reminder}/retry", reminderretries.Store)
+			route.Singleton("settings", routing.Singleton{Show: settings.Show, Update: settings.Update})
+			route.Get("/settings/calendar/connect", calendarconnections.Create)
+			route.Delete("/settings/calendar", calendarconnections.Destroy)
 			route.Resource("companies", routing.Resource{
 				Index: companies.Index, Create: companies.Create, Store: companies.Store,
 				Show: companies.Show, Edit: companies.Edit, Update: companies.Update,

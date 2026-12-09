@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/handlers/calendarconnections"
 	"app/models"
 )
 
@@ -22,7 +23,20 @@ func Redirect(r *web.Request) *web.Response {
 	return social.Redirect(r, social.Google)
 }
 
+// Callback receives every Google sign-in and calendar connect: Google allows one
+// callback URL here, so a session flag set before leaving says which this is
+// (DESIGN.md §9.4).
 func Callback(r *web.Request) *web.Response {
+	intent, _ := r.Session().Pull[string]("oauth_intent")
+	if intent == calendarconnections.Intent && models.CurrentUser(r) != nil {
+		return calendarconnections.Finish(r)
+	}
+
+	// The route is no longer guests-only, so a signed-in user who lands here is done.
+	if models.CurrentUser(r) != nil {
+		return web.RedirectRoute("dashboard")
+	}
+
 	profile, err := social.User(r, social.Google)
 	if errors.Is(err, social.ErrDenied) {
 		return web.RedirectRoute("login")

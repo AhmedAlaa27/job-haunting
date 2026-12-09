@@ -3,11 +3,12 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { type ReactNode, useState } from 'react';
 
 import ApplicationCard from '@/components/ApplicationCard';
-import { type Application, type Status, statusLabels } from '@/types';
+import { type Application, type Reminder, type Status, statusLabels } from '@/types';
 
 interface Props {
     status: Status;
     applications: Application[];
+    nextReminders: Record<number, Reminder>;
     now: string;
     // Closed columns start collapsed; they open while a card is being dragged.
     collapsible?: boolean;
@@ -15,7 +16,15 @@ interface Props {
     children?: ReactNode;
 }
 
-export default function KanbanColumn({ status, applications, now, collapsible = false, dragging, children }: Props) {
+export default function KanbanColumn({
+    status,
+    applications,
+    nextReminders,
+    now,
+    collapsible = false,
+    dragging,
+    children,
+}: Props) {
     // The column itself is a drop target, so a card can land in an empty column.
     const { setNodeRef, isOver } = useDroppable({ id: status });
     const [expanded, setExpanded] = useState(!collapsible);
@@ -46,7 +55,7 @@ export default function KanbanColumn({ status, applications, now, collapsible = 
                 <SortableContext items={applications.map((a) => a.id)} strategy={verticalListSortingStrategy}>
                     <ol className="flex min-h-12 flex-col gap-2">
                         {applications.map((a) => (
-                            <ApplicationCard key={a.id} application={a} now={now} />
+                            <ApplicationCard key={a.id} application={a} next={nextReminders[a.id]} now={now} />
                         ))}
                     </ol>
                 </SortableContext>

@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import ContactPicker from '@/components/ContactPicker';
 import NoteForm from '@/components/NoteForm';
+import ReminderList from '@/components/ReminderList';
 import StatusSelect from '@/components/StatusSelect';
 import Timeline from '@/components/Timeline';
 import AppLayout from '@/layouts/AppLayout';
@@ -26,15 +27,16 @@ function salary(a: Application): string | null {
     return `${range} ${a.salary_currency ?? ''}${period}`.trim();
 }
 
-const tabs = { overview: 'Overview', timeline: 'Timeline', contacts: 'Contacts' } as const;
+const tabs = { overview: 'Overview', timeline: 'Timeline', contacts: 'Contacts', reminders: 'Reminders' } as const;
 
 interface Props {
     application: Application;
     // All of the user's contacts, for the picker.
     contacts: Contact[];
+    calendarConnected: boolean;
 }
 
-export default function ApplicationShow({ application: a, contacts }: Props) {
+export default function ApplicationShow({ application: a, contacts, calendarConnected }: Props) {
     const timeZone = usePage().props.user?.timezone ?? 'UTC';
     const linked = a.contacts ?? [];
     const unlinked = contacts.filter((c) => !linked.some((l) => l.id === c.id));
@@ -105,6 +107,14 @@ export default function ApplicationShow({ application: a, contacts }: Props) {
                     </button>
                 ))}
             </div>
+            {tab === 'reminders' && (
+                <ReminderList
+                    applicationId={a.id}
+                    reminders={a.reminders ?? []}
+                    timeZone={timeZone}
+                    calendarConnected={calendarConnected}
+                />
+            )}
             {tab === 'contacts' && (
                 <section role="tabpanel" className="flex flex-col gap-6">
                     {linked.length > 0 && (

@@ -45,6 +45,18 @@ func (u User) Location() *time.Location {
 	return loc
 }
 
+// LocalTimeLayout is the value of an <input type="datetime-local">, such as
+// "2026-12-09T14:30". It has no timezone.
+const LocalTimeLayout = "2006-01-02T15:04"
+
+// ParseLocalTime reads a datetime-local value as a time in the user's timezone, and
+// returns it in UTC for storage.
+func (u User) ParseLocalTime(value string) (time.Time, error) {
+	t, err := time.ParseInLocation(LocalTimeLayout, value, u.Location())
+
+	return t.UTC(), err
+}
+
 // CanRegister reports whether sign-up is still open: this is a single-user app,
 // so registration closes once the first account exists.
 func CanRegister(ctx context.Context) (bool, error) {

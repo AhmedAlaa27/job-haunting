@@ -556,7 +556,9 @@ A small `tracking/` package (e.g. `tracking.MoveApplication`, `tracking.AddNote`
    - otherwise: the login flow from §6.3.
 3. `DELETE /settings/calendar` deletes the `google_connections` row (and optionally revokes the token).
 
-⚠️ **VERIFY:** that `access_type=offline` passed through `Params` actually returns a refresh token. The docs only say `Refresh` and `ExpiresAt` are set when the provider sends them [S6-c].
+⚠️ **VERIFY:** that `access_type=offline` passed through `Params` actually returns a refresh token. The docs only say `Refresh` and `ExpiresAt` are set when the provider sends them [S6-c]. ✅ Verified in M8 (V6).
+
+✅ **Built (M8):** `calendarconnections.Create` (the connect route), `calendarconnections.Finish` (called by the shared callback when `oauth_intent == "calendar"` and someone is logged in) and `calendarconnections.Destroy`. The logic is in the `calendarsync` package: `Connect` refuses a grant without the calendar scope (Google's consent screen lets the user untick it) or without a refresh token, saves the token encrypted, creates the "Job Hunt" calendar **outside** any DB transaction (SQLite would hold its write lock during the HTTP call), then queues every upcoming reminder. Reconnecting starts a fresh calendar. `Disconnect` deletes the row, marks reminders `local_only` and revokes the token at Google (best effort). A signed-in user who lands on the callback without the calendar flag is sent to the board.
 **Fallback:** if the `social` package gets in the way, implement this one flow with `golang.org/x/oauth2` directly and its own callback URL (`/settings/calendar/callback`). It's also a good plain-Go learning exercise.
 
 ### 9.5 Sync flow
@@ -575,6 +577,8 @@ Delete reminder ─► sync_status=deleting ─► DeleteReminderEvent job ─�
 - **Why a queue rather than calling inline:** the UI stays fast, and temporary Google errors are retried automatically.
 - The UI shows the sync state on each reminder (synced ✓ / pending / failed + retry button).
 - If the calendar isn't connected, reminders still work inside the app (`local_only`).
+
+✅ **Built (M8):** `calendarsync.SyncReminder` and `calendarsync.DeleteReminderEvent`, listed in `jobs.All`, retry 5 times with backoff (30 s, 2 min, 10 min, 30 min). Writes go through `tracking.CreateReminder/UpdateReminder/DeleteReminder/RetrySync`, which queue the jobs inside the write's transaction (so a job is pushed only on commit); creating a reminder also adds an `interview` or `reminder` timeline event. The job refreshes an expiring token and saves it, creates the calendar if missing, patches an existing event, and re-inserts when Google answers 404/410 (event deleted by the user), recreating the calendar too if that is gone. Failures set `failed` + `last_error` for the badge and the Retry button. Times go to Google with the user's timezone; the description links back to the application via `APP_URL`. Token refresh and the REST calls live in `services.GoogleCalendar` (`services/calendar.go`).
 
 ---
 
@@ -687,7 +691,8 @@ handlers/
   sociallogin/ dashboard/ applications/ notes/
   applicationstatus/ archives/ appcontacts/ reminders/ reminderretries/
   companies/ contacts/ search/ settings/ calendarconnections/
-jobs/                     sync_reminder.go, delete_reminder_event.go
+jobs/                     jobs.go: lists every job type (the calendar jobs live in calendarsync/)
+calendarsync/             connect/disconnect, queueing, SyncReminder + DeleteReminderEvent jobs
 models/                   user.go company.go application.go application_event.go
                           contact.go reminder.go google_connection.go
 tracking/                 status.go (transitions + events + ordering in one tx), notes.go, search_index.go
@@ -723,7 +728,7 @@ storage/                  SQLite file, logs
 | Application form | `create` / `edit` | All F1 fields. Company picker with "create new" inline. |
 | Companies / Contacts | `/companies`, `/contacts` | List + detail with linked applications. |
 | Search | `/search?q=` | Ranked results grouped by kind. Also a global search box in the top bar. |
-| Settings | `/settings` | Profile, timezone, password (set or change), Google sign-in linked?, Calendar connection (connect/disconnect, account email, calendar name). |
+| Settings | `/settings` | Profile, timezone, password (set or change), Google sign-in linked?, Calendar connection (connect/disconnect, account email, calendar name). ✅ M8 built timezone, Google sign-in status and the Calendar connection; profile and password change are not built yet (a password can be set with "Forgot your password?"). |
 | Auth pages | `/login` etc. | Email/password form + "Continue with Google" button. |
 
 ---
@@ -764,7 +769,7 @@ BCRYPT_ROUNDS=...                 # optional; auth.Attempt rehashes when raised 
 - **Mail tests** with `mailtest.New(client)` and `emails.Queued[auth.VerificationEmail]()`. Factories: `factories.User` (verified) and `factories.Unverified` [S7].
 - **Unit tests** for `tracking/` (every transition writes exactly one event; ordering after a move).
 - **Auth tests:** a Google link to a verified user keeps the password; a link to an unverified user is refused; registration closes after the first user; rate limiting triggers after 5 failures.
-- **Calendar:** put the client behind an interface in `services/` and use a fake in tests. Test the real API manually after the §9.1 spike.
+- **Calendar:** put the client behind an interface in `services/` and use a fake in tests. Test the real API manually after the §9.1 spike. ✅ *Changed in M8:* the client stays a concrete `*services.GoogleCalendar`; tests fake Google at the HTTP level with `httpclienttest` (the framework's fake for its HTTP client), which also checks the exact requests sent (URLs, bearer token, event body).
 - Run `go test -race ./...` in CI [S2].
 
 ---
@@ -830,10 +835,10 @@ Each milestone ends with passing tests and a working demo.
 | V2 | How to set SQLite pragmas (WAL, busy_timeout) | the guide mentions only foreign keys [S2-b] | M0 ✅ The driver sets WAL and busy_timeout=5000; `cfg.Database.Init` adds `synchronous=NORMAL` (§4.2) |
 | V3 | `database` queue driver on SQLite | unconfirmed in the guide [S2-b] | M0 ✅ dispatched → stored in `jobs` → run by `queue:work` |
 | V4 | FTS5 available in the bundled SQLite driver | search depends on it | M0 ✅ create, insert, prefix `MATCH` and `bm25()` all work |
-| V5 | `calendar.app.created` accepted by `calendars.insert` + `events.insert` | the scope isn't confirmed on the `events.insert` reference [S16] | M8 |
-| V6 | `access_type=offline` via `social.Options.Params` returns a refresh token | not stated in the docs [S6-c] | M8 |
-| V7 | Calendar scope sensitivity + publishing to production unverified for one user | avoids the 7-day expiry [S17] | M8 |
-| V8 | One Google callback URL serving both intents (login / calendar) | `GOOGLE_REDIRECT_URI` is a single path [S6] | M8 |
+| V5 | `calendar.app.created` accepted by `calendars.insert` + `events.insert` | the scope isn't confirmed on the `events.insert` reference [S16] | M8 ✅ Spike against the owner's account: `calendars.insert`, `events.insert`, `events.delete` and `calendars.delete` all succeeded with only this scope. No fallback needed. |
+| V6 | `access_type=offline` via `social.Options.Params` returns a refresh token | not stated in the docs [S6-c] | M8 ✅ With `Params: access_type=offline, prompt=consent`, `profile.Token.Refresh` was set, and trading it at `https://oauth2.googleapis.com/token` returned a working access token (valid ~1 h). |
+| V7 | Calendar scope sensitivity + publishing to production unverified for one user | avoids the 7-day expiry [S17] | M8 ✅ (partly) Google's console lists `calendar.app.created` under **non-sensitive** scopes, so publishing needs no verification (only sensitive/restricted scopes do [S17]); avoid uploading a logo, which triggers verification. Publishing requires a complete Branding page; its App domain links (home page, privacy, terms, authorized domain) need the real public domain, so the final publish happens in **M9**. Until then the owner is a test user, and a calendar connection lasts 7 days. Note: in Testing, non-test users are blocked from the calendar scope ("Access blocked … Error 403: access_denied"). |
+| V8 | One Google callback URL serving both intents (login / calendar) | `GOOGLE_REDIRECT_URI` is a single path [S6] | M8 ✅ `/auth/google/callback`, moved out of the guests-only group, pulls an `oauth_intent` session flag set before the redirect and branches on it; the calendar branch received the profile and token from the same URL. |
 | V9 | Password reset API (`laravel.com/go/docs/passwords`) | needed for M1 and Google-only accounts | M1 ✅ `auth.SendResetLink[User]` and `auth.ResetPassword[User]`. Tokens are stored in the default cache store, are single-use, last 60 minutes, and are rate-limited to one link per minute. The route must be named `password.reset` and take `{token}`. Tested end to end. |
 | V10 | Whether `public/` can also be embedded in the binary (optional) | a truly single-file deploy | M9 |
 

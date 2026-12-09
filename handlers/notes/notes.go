@@ -16,10 +16,6 @@ import (
 	"app/tracking"
 )
 
-// localTime is the layout of an <input type="datetime-local"> value. It has no
-// timezone, so it is read in the user's own timezone.
-const localTime = "2006-01-02T15:04"
-
 type NoteForm struct {
 	Body string `json:"body"`
 	// OccurredAt is when it happened, for back-dating. Empty means now.
@@ -29,7 +25,7 @@ type NoteForm struct {
 func (f *NoteForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Body, rule.Required, rule.Max(10_000)),
-		rule.Field(&f.OccurredAt, rule.DateFormat(localTime)),
+		rule.Field(&f.OccurredAt, rule.DateFormat(models.LocalTimeLayout)),
 	)
 }
 
@@ -38,9 +34,7 @@ func (f *NoteForm) occurredAt(user *models.User, fallback time.Time) (time.Time,
 	if f.OccurredAt == nil {
 		return fallback, nil
 	}
-	t, err := time.ParseInLocation(localTime, *f.OccurredAt, user.Location())
-
-	return t.UTC(), err
+	return user.ParseLocalTime(*f.OccurredAt)
 }
 
 func Store(r *web.Request) *web.Response {

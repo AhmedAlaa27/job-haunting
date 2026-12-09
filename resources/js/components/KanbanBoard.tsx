@@ -21,7 +21,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CardBody } from '@/components/ApplicationCard';
 import KanbanColumn from '@/components/KanbanColumn';
 import QuickAdd from '@/components/QuickAdd';
-import { type Application, type Status, statusLabels } from '@/types';
+import { type Application, type Reminder, type Status, statusLabels } from '@/types';
 
 type Columns = Record<Status, Application[]>;
 
@@ -49,12 +49,13 @@ const collisionDetection: CollisionDetection = (args) => {
 
 interface Props {
     applications: Application[];
+    nextReminders: Record<number, Reminder>;
     now: string;
 }
 
 // KanbanBoard moves cards on screen as they are dragged, then sends the final
 // column and position to the server (PATCH /applications/{id}/status).
-export default function KanbanBoard({ applications, now }: Props) {
+export default function KanbanBoard({ applications, nextReminders, now }: Props) {
     const [columns, setColumns] = useState(() => group(applications));
     const [active, setActive] = useState<Application | null>(null);
     // Where the dragged card started, to skip the request when it ends up back there.
@@ -162,6 +163,7 @@ export default function KanbanBoard({ applications, now }: Props) {
                         status={status}
                         applications={columns[status]}
                         now={now}
+                        nextReminders={nextReminders}
                         collapsible={closed.includes(status)}
                         dragging={active !== null}
                     >
@@ -169,7 +171,9 @@ export default function KanbanBoard({ applications, now }: Props) {
                     </KanbanColumn>
                 ))}
             </div>
-            <DragOverlay>{active && <CardBody application={active} now={now} />}</DragOverlay>
+            <DragOverlay>
+                {active && <CardBody application={active} next={nextReminders[active.id]} now={now} />}
+            </DragOverlay>
         </DndContext>
     );
 }

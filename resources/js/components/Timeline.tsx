@@ -19,6 +19,10 @@ function describe(event: ApplicationEvent): string {
             return `${event.from_status ? statusLabels[event.from_status] : '?'} → ${event.to_status ? statusLabels[event.to_status] : '?'}`;
         case 'note':
             return 'Note';
+        case 'interview':
+            return `Interview scheduled: ${event.title}`;
+        case 'reminder':
+            return `Reminder set: ${event.title}`;
         default:
             return event.title ?? event.type;
     }

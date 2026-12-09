@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/calendarsync"
 	"app/models"
 	"app/tracking"
 )
@@ -189,6 +190,17 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	err = model.LoadQuery(r, &application, "reminders", func(q *model.Builder[models.Reminder]) *model.Builder[models.Reminder] {
+		return q.WhereNe("sync_status", models.SyncDeleting).OrderBy("starts_at")
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	calendarConnected, err := calendarsync.Connected(r, application.UserID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	// Every contact of the user's, for the "link a contact" picker.
 	contacts, err := model.Query[models.Contact]().
 		WhereEq("user_id", application.UserID).
@@ -198,7 +210,11 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Applications/Show", inertia.Props{"application": application, "contacts": contacts})
+	return inertia.Render("Applications/Show", inertia.Props{
+		"application":       application,
+		"contacts":          contacts,
+		"calendarConnected": calendarConnected,
+	})
 }
 
 func Edit(r *web.Request) *web.Response {

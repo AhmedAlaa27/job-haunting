@@ -96,6 +96,32 @@ export interface Application {
     company?: Company;
     events?: ApplicationEvent[];
     contacts?: LinkedContact[];
+    reminders?: Reminder[];
+}
+
+// Mirrors the enums in models/reminder.go.
+export type ReminderKind = 'interview' | 'follow_up' | 'deadline' | 'other';
+export type SyncStatus = 'local_only' | 'pending' | 'synced' | 'failed' | 'deleting';
+
+export const reminderKindLabels: Record<ReminderKind, string> = {
+    interview: 'Interview',
+    follow_up: 'Follow-up',
+    deadline: 'Deadline',
+    other: 'Other',
+};
+
+// Mirrors models.Reminder's JSON.
+export interface Reminder {
+    id: number;
+    application_id: number;
+    kind: ReminderKind;
+    title: string;
+    notes: string | null;
+    starts_at: string;
+    ends_at: string;
+    remind_minutes_before: number;
+    sync_status: SyncStatus;
+    last_error: string | null;
 }
 
 // Mirrors the enum in models/contact.go.
