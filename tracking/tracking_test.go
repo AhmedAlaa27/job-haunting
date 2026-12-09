@@ -220,3 +220,23 @@ func TestOnlyNotesCanBeEditedOrDeleted(t *testing.T) {
 		t.Errorf("DeleteNote on a created event: err = %v, want ErrNotANote", err)
 	}
 }
+
+func TestLinkingAContactRecordsOneEvent(t *testing.T) {
+	b := newBoard(t)
+	app := b.add(t, "Job", models.StatusSaved)
+	contact := b.client.Create(factories.Contact.For("user", b.user).
+		State(func(_ *factory.Faker, c *models.Contact) { c.Name = "Jane Doe" }))
+
+	ctx := b.client.Context()
+	if err := tracking.LinkContact(ctx, &app, &contact, models.RoleHiringManager); err != nil {
+		t.Fatal(err)
+	}
+	if err := tracking.LinkContact(ctx, &app, &contact, models.RoleRecruiter); !errors.Is(err, tracking.ErrAlreadyLinked) {
+		t.Errorf("second link: err = %v, want ErrAlreadyLinked", err)
+	}
+
+	events := b.events(t, app)
+	if len(events) != 2 || events[1].Type != models.EventContactLinked || *events[1].Title != "Linked Jane Doe as hiring manager" {
+		t.Fatalf("events = %+v, want created + one contact_linked", events)
+	}
+}

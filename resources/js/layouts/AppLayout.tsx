@@ -14,6 +14,7 @@ const nav = [
     { href: '/', label: 'Board' },
     { href: '/applications', label: 'Applications' },
     { href: '/companies', label: 'Companies' },
+    { href: '/contacts', label: 'Contacts' },
 ];
 
 export default function AppLayout({ title, actions, wide = false, children }: Props) {

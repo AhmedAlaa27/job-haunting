@@ -2,9 +2,12 @@ package models
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/model"
 )
 
 type Company struct {
@@ -32,4 +35,20 @@ func ManageCompany(company *Company) auth.Ability[User] {
 
 		return nil
 	}
+}
+
+// FirstOrCreateCompany finds the user's company by name, ignoring case, or creates
+// it. Forms use it to let a company be picked or typed in as new.
+func FirstOrCreateCompany(ctx context.Context, userID int64, name string) (Company, error) {
+	company, err := model.Query[Company]().
+		WhereEq("user_id", userID).
+		WhereRaw("lower(name) = lower(?)", name).
+		First(ctx)
+	if !errors.Is(err, sql.ErrNoRows) {
+		return company, err
+	}
+
+	company = Company{UserID: userID, Name: name}
+
+	return company, model.Create(ctx, &company)
 }

@@ -2,8 +2,6 @@ package applications
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
@@ -155,7 +153,7 @@ func Store(r *web.Request) *web.Response {
 	// Creating the company and the application together means a failure leaves neither.
 	// tracking.CreateApplication's own transaction nests inside this one.
 	err = db.Transaction(r, func(ctx context.Context) error {
-		company, err := firstOrCreateCompany(ctx, user.ID, form.Company)
+		company, err := models.FirstOrCreateCompany(ctx, user.ID, form.Company)
 		if err != nil {
 			return err
 		}
@@ -181,7 +179,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := model.Load(r, &application, "company"); err != nil {
+	if err := model.Load(r, &application, "company", "contacts"); err != nil {
 		return web.Fail(err)
 	}
 	err = model.LoadQuery(r, &application, "events", func(q *model.Builder[models.ApplicationEvent]) *model.Builder[models.ApplicationEvent] {
@@ -191,7 +189,16 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Applications/Show", inertia.Props{"application": application})
+	// Every contact of the user's, for the "link a contact" picker.
+	contacts, err := model.Query[models.Contact]().
+		WhereEq("user_id", application.UserID).
+		OrderBy("name").
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Applications/Show", inertia.Props{"application": application, "contacts": contacts})
 }
 
 func Edit(r *web.Request) *web.Response {
@@ -220,7 +227,7 @@ func Update(r *web.Request) *web.Response {
 
 	form.apply(&application)
 	err = db.Transaction(r, func(ctx context.Context) error {
-		company, err := firstOrCreateCompany(ctx, application.UserID, form.Company)
+		company, err := models.FirstOrCreateCompany(ctx, application.UserID, form.Company)
 		if err != nil {
 			return err
 		}
@@ -269,22 +276,6 @@ func (f *ApplicationForm) apply(a *models.Application) {
 	a.AppliedAt = f.AppliedAt
 	a.ResumeVersion = f.ResumeVersion
 	a.JobDescription = f.JobDescription
-}
-
-// firstOrCreateCompany finds the user's company by name, ignoring case, or creates it.
-// This is the form's "type a new company name" shortcut.
-func firstOrCreateCompany(ctx context.Context, userID int64, name string) (models.Company, error) {
-	company, err := model.Query[models.Company]().
-		WhereEq("user_id", userID).
-		WhereRaw("lower(name) = lower(?)", name).
-		First(ctx)
-	if !errors.Is(err, sql.ErrNoRows) {
-		return company, err
-	}
-
-	company = models.Company{UserID: userID, Name: name}
-
-	return company, model.Create(ctx, &company)
 }
 
 // renderForm shows the create form (application nil) or the edit form, with the

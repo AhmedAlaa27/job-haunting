@@ -94,7 +94,36 @@ export interface Application {
     updated_at: string;
     company?: Company;
     events?: ApplicationEvent[];
+    contacts?: LinkedContact[];
 }
+
+// Mirrors the enum in models/contact.go.
+export type ContactRole = 'recruiter' | 'hiring_manager' | 'referrer' | 'interviewer' | 'other';
+
+export const contactRoleLabels: Record<ContactRole, string> = {
+    recruiter: 'Recruiter',
+    hiring_manager: 'Hiring manager',
+    referrer: 'Referrer',
+    interviewer: 'Interviewer',
+    other: 'Other',
+};
+
+// Mirrors models.Contact's JSON.
+export interface Contact {
+    id: number;
+    company_id: number | null;
+    name: string;
+    job_title: string | null;
+    email: string | null;
+    phone: string | null;
+    linkedin_url: string | null;
+    notes: string | null;
+    company?: Company | null;
+    applications?: (Application & { join: { role: ContactRole } })[];
+}
+
+// A contact on an application, with its role there (models.LinkedContact).
+export type LinkedContact = Contact & { join: { role: ContactRole } };
 
 export type EventType = 'created' | 'status_change' | 'note' | 'interview' | 'reminder' | 'contact_linked';
 

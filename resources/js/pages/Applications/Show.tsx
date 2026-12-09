@@ -1,11 +1,20 @@
 import { Form, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
+import ContactPicker from '@/components/ContactPicker';
 import NoteForm from '@/components/NoteForm';
 import StatusSelect from '@/components/StatusSelect';
 import Timeline from '@/components/Timeline';
 import AppLayout from '@/layouts/AppLayout';
-import { type Application, employmentTypeLabels, salaryPeriodLabels, sourceLabels, workModeLabels } from '@/types';
+import {
+    type Application,
+    type Contact,
+    contactRoleLabels,
+    employmentTypeLabels,
+    salaryPeriodLabels,
+    sourceLabels,
+    workModeLabels,
+} from '@/types';
 
 function salary(a: Application): string | null {
     if (a.salary_min === null && a.salary_max === null) {
@@ -17,10 +26,18 @@ function salary(a: Application): string | null {
     return `${range} ${a.salary_currency ?? ''}${period}`.trim();
 }
 
-const tabs = { overview: 'Overview', timeline: 'Timeline' } as const;
+const tabs = { overview: 'Overview', timeline: 'Timeline', contacts: 'Contacts' } as const;
 
-export default function ApplicationShow({ application: a }: { application: Application }) {
+interface Props {
+    application: Application;
+    // All of the user's contacts, for the picker.
+    contacts: Contact[];
+}
+
+export default function ApplicationShow({ application: a, contacts }: Props) {
     const timeZone = usePage().props.user?.timezone ?? 'UTC';
+    const linked = a.contacts ?? [];
+    const unlinked = contacts.filter((c) => !linked.some((l) => l.id === c.id));
     const [tab, setTab] = useState<keyof typeof tabs>('overview');
     const details: [string, string | null][] = [
         ['Source', sourceLabels[a.source]],
@@ -88,6 +105,36 @@ export default function ApplicationShow({ application: a }: { application: Appli
                     </button>
                 ))}
             </div>
+            {tab === 'contacts' && (
+                <section role="tabpanel" className="flex flex-col gap-6">
+                    {linked.length > 0 && (
+                        <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white text-sm">
+                            {linked.map((c) => (
+                                <li key={c.id} className="flex flex-wrap items-center justify-between gap-4 px-4 py-2">
+                                    <span>
+                                        <Link href={`/contacts/${c.id}`} className="font-medium hover:underline">
+                                            {c.name}
+                                        </Link>
+                                        <span className="text-gray-600"> · {contactRoleLabels[c.join.role]}</span>
+                                    </span>
+                                    <Form
+                                        action={`/applications/${a.id}/contacts/${c.id}`}
+                                        method="delete"
+                                        options={{ preserveScroll: true, preserveState: true }}
+                                    >
+                                        <button type="submit" className="text-gray-700 hover:underline">
+                                            Remove
+                                        </button>
+                                    </Form>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    <div className="rounded-lg border border-gray-200 bg-white p-6">
+                        <ContactPicker applicationId={a.id} contacts={unlinked} />
+                    </div>
+                </section>
+            )}
             {tab === 'timeline' && (
                 <section role="tabpanel" className="flex flex-col gap-6">
                     <div className="rounded-lg border border-gray-200 bg-white p-6">

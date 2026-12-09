@@ -98,9 +98,10 @@ type Application struct {
 	CreatedAt       time.Time       `json:"created_at"`
 	UpdatedAt       time.Time       `json:"updated_at"`
 
-	User    *User              `json:"user,omitzero" model:"belongs_to"`
-	Company *Company           `json:"company,omitzero" model:"belongs_to"`
-	Events  []ApplicationEvent `json:"events,omitzero" model:"has_many"`
+	User     *User              `json:"user,omitzero" model:"belongs_to"`
+	Company  *Company           `json:"company,omitzero" model:"belongs_to"`
+	Events   []ApplicationEvent `json:"events,omitzero" model:"has_many"`
+	Contacts []LinkedContact    `json:"contacts,omitzero" model:"belongs_to_many,table=application_contacts"`
 }
 
 // ManageApplication lets only the owner see or change an application; anyone else gets a 404.

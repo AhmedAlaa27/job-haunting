@@ -9,10 +9,12 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/appcontacts"
 	"app/handlers/applications"
 	"app/handlers/applicationstatus"
 	"app/handlers/archives"
 	"app/handlers/companies"
+	"app/handlers/contacts"
 	"app/handlers/dashboard"
 	"app/handlers/emailverification"
 	"app/handlers/notes"
@@ -65,10 +67,17 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Post("/applications/{application}/notes", notes.Store)
 			route.Patch("/applications/{application}/notes/{event}", notes.Update)
 			route.Delete("/applications/{application}/notes/{event}", notes.Destroy)
+			route.Post("/applications/{application}/contacts", appcontacts.Store)
+			route.Delete("/applications/{application}/contacts/{contact}", appcontacts.Destroy)
 			route.Resource("companies", routing.Resource{
 				Index: companies.Index, Create: companies.Create, Store: companies.Store,
 				Show: companies.Show, Edit: companies.Edit, Update: companies.Update,
 				Destroy: companies.Destroy,
+			})
+			route.Resource("contacts", routing.Resource{
+				Index: contacts.Index, Create: contacts.Create, Store: contacts.Store,
+				Show: contacts.Show, Edit: contacts.Edit, Update: contacts.Update,
+				Destroy: contacts.Destroy,
 			})
 		})
 	})

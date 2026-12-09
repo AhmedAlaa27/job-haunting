@@ -417,6 +417,8 @@ Keep the password hash and remember token out of JSON and page props with `json:
 | application_id (FK), contact_id (FK) | | composite PK |
 | role | enum | `recruiter`, `hiring_manager`, `referrer`, `interviewer`, `other` |
 
+✅ **Built (M6):** `models.Contact.Applications` and `models.Application.Contacts` read this table through join-row types (`LinkedApplication`, `LinkedContact`, each with `Join.Role`). Linking goes through `tracking.LinkContact`, which refuses a second link (`tracking.ErrAlreadyLinked`, shown as a form error) and writes a `contact_linked` event whose title keeps the contact's name ("Linked Jane Doe as hiring manager"), so the history survives deleting the contact. Unlinking writes no event (there is no event type for it). Deleting either side removes the link. Contact forms pick or create a company the same way the application form does (`models.FirstOrCreateCompany`, shared).
+
 **`reminders`**
 
 | column | type | notes |
