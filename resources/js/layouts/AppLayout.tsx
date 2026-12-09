@@ -5,6 +5,8 @@ interface Props {
     title: string;
     // Buttons shown beside the page title, such as "Edit".
     actions?: ReactNode;
+    // Use the full window width, for the board.
+    wide?: boolean;
     children: ReactNode;
 }
 
@@ -14,7 +16,7 @@ const nav = [
     { href: '/companies', label: 'Companies' },
 ];
 
-export default function AppLayout({ title, actions, children }: Props) {
+export default function AppLayout({ title, actions, wide = false, children }: Props) {
     const { flash, props, url } = usePage();
 
     return (
@@ -45,7 +47,7 @@ export default function AppLayout({ title, actions, children }: Props) {
                     </button>
                 </Form>
             </header>
-            <main className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
+            <main className={`mx-auto flex flex-col gap-6 p-6 ${wide ? '' : 'max-w-5xl'}`}>
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="text-xl font-semibold">{title}</h1>
                     {actions && <div className="flex items-center gap-3">{actions}</div>}

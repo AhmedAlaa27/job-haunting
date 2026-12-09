@@ -67,6 +67,9 @@ func (f *ApplicationForm) fields() []validation.FieldRules {
 type StoreApplication struct {
 	ApplicationForm
 	Status models.Status `json:"status"`
+	// Back returns to the page the form was on (the board's quick-add card)
+	// instead of opening the new application.
+	Back bool `json:"back"`
 }
 
 // Rules on StoreApplication hides the promoted ApplicationForm.Rules.
@@ -165,6 +168,9 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	inertia.Flash(r, "status", "Application added.")
+	if form.Back {
+		return web.Back()
+	}
 
 	return web.RedirectRoute("applications.show", "application", application.ID)
 }

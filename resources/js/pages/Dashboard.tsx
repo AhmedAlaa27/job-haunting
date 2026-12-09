@@ -1,19 +1,16 @@
-import { Link, usePage } from '@inertiajs/react';
-
+import KanbanBoard from '@/components/KanbanBoard';
 import AppLayout from '@/layouts/AppLayout';
+import type { Application } from '@/types';
 
-export default function Dashboard() {
-    const { props } = usePage();
+interface Props {
+    applications: Application[];
+    now: string;
+}
 
+export default function Dashboard({ applications, now }: Props) {
     return (
-        <AppLayout title="Board">
-            <p className="text-sm text-gray-700">
-                Hello, {props.user?.name}. The Kanban board arrives in a later milestone; for now, manage your{' '}
-                <Link href="/applications" className="underline">
-                    applications
-                </Link>
-                .
-            </p>
+        <AppLayout title="Board" wide>
+            <KanbanBoard applications={applications} now={now} />
         </AppLayout>
     );
 }

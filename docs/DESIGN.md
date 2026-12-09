@@ -497,6 +497,9 @@ Keep the password hash and remember token out of JSON and page props with `json:
 
 ✅ **Built (M4):** position 0 is the top. New, moved-in and unarchived cards go to the top unless a position is given. Archived cards are left out of the numbering, so positions match what the board shows. Renumbering writes through `db.Table`, not `model.Query`, because the model query would bump every card's `updated_at`, which the list shows as "last activity".
 
+**Decision (M5):** drag and drop uses `@dnd-kit/core` + `@dnd-kit/sortable` (chosen by the owner over native HTML5 drag and drop) for mouse, touch (long press) and keyboard (Space, arrows, Space) dragging with screen-reader announcements.
+✅ **Built (M5):** the board moves cards on screen while dragging and sends `{status, position}` on drop; the server's response then replaces the local state. A drop targets the column under the pointer (`pointerWithin`), falling back to `closestCorners` for keyboard drags: with `closestCorners` alone, a card grabbed near its edge landed in the neighbouring column. Rejected and Ghosted start collapsed and open while a card is dragged. The Saved column has a quick-add form (title, company, source) that stays on the board. The card's "next reminder" waits for reminders (M8).
+
 ### 8.4 Where the logic lives
 
 A small `tracking/` package (e.g. `tracking.MoveApplication`, `tracking.AddNote`) owns "update the status + write the event + re-order". Handlers stay thin, and the rule exists in exactly one place.

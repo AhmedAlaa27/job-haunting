@@ -26,3 +26,13 @@ export function toLocalInput(iso: string, timeZone: string): string {
         .format(new Date(iso))
         .replace(' ', 'T');
 }
+
+// daysAgo describes how long ago iso was, counted from now (both ISO timestamps).
+export function daysAgo(iso: string, now: string): string {
+    const days = Math.floor((Date.parse(now) - Date.parse(iso)) / 86_400_000);
+    if (days <= 0) {
+        return 'today';
+    }
+
+    return days === 1 ? '1 day ago' : `${days} days ago`;
+}
