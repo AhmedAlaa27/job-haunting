@@ -70,6 +70,7 @@ export interface Company {
     notes: string | null;
     applications?: Application[];
     applications_count?: number;
+    contacts?: Contact[];
 }
 
 // Mirrors models.Application's JSON.

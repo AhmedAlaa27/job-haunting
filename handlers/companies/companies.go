@@ -91,6 +91,12 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	err = model.LoadQuery(r, &company, "contacts", func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {
+		return q.OrderBy("name")
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Companies/Show", inertia.Props{"company": company})
 }

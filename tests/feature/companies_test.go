@@ -102,3 +102,14 @@ func TestUsersCannotSeeOrChangeSomeoneElsesCompany(t *testing.T) {
 
 	client.AssertDatabaseHas("companies", db.Values{"id": theirs.ID, "name": theirs.Name})
 }
+
+func TestTheCompanyPageListsItsContacts(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	company := client.Create(factories.Company.For("user", user))
+	contact := client.Create(factories.Contact.For("user", user).For("company", company))
+
+	client.ActingAs(&user).Get("/companies/"+id(company.ID)).
+		AssertInertia("Companies/Show").
+		AssertProp("company.contacts.0.id", contact.ID)
+}

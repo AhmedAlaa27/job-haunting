@@ -23,6 +23,7 @@ type Company struct {
 	User              *User         `json:"user,omitzero" model:"belongs_to"`
 	Applications      []Application `json:"applications,omitzero" model:"has_many"`
 	ApplicationsCount *int          `json:"applications_count,omitzero" model:"count"`
+	Contacts          []Contact     `json:"contacts,omitzero" model:"has_many"`
 }
 
 // ManageCompany lets only the owner see or change a company. Anyone else gets a 404,
