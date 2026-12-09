@@ -9,6 +9,8 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/applications"
+	"app/handlers/companies"
 	"app/handlers/dashboard"
 	"app/handlers/emailverification"
 	"app/handlers/passwordresetlinks"
@@ -49,6 +51,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Middleware(auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
 			route.Get("/", dashboard.Show).Name("dashboard")
+			route.Resource("applications", routing.Resource{
+				Index: applications.Index, Create: applications.Create, Store: applications.Store,
+				Show: applications.Show, Edit: applications.Edit, Update: applications.Update,
+				Destroy: applications.Destroy,
+			})
+			route.Resource("companies", routing.Resource{
+				Index: companies.Index, Create: companies.Create, Store: companies.Store,
+				Show: companies.Show, Edit: companies.Edit, Update: companies.Update,
+				Destroy: companies.Destroy,
+			})
 		})
 	})
 

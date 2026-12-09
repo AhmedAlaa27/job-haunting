@@ -21,3 +21,72 @@ declare module '@inertiajs/core' {
         };
     }
 }
+
+// Mirrors the enums in models/application.go. The label maps also fix display order.
+export type Status = 'saved' | 'applied' | 'screening' | 'interview' | 'offer' | 'rejected' | 'ghosted';
+export type Source = 'linkedin' | 'referral' | 'company_site' | 'job_board' | 'recruiter' | 'other';
+export type WorkMode = 'onsite' | 'hybrid' | 'remote';
+export type EmploymentType = 'full_time' | 'part_time' | 'contract' | 'internship';
+export type SalaryPeriod = 'month' | 'year';
+
+export const statusLabels: Record<Status, string> = {
+    saved: 'Saved',
+    applied: 'Applied',
+    screening: 'Screening',
+    interview: 'Interview',
+    offer: 'Offer',
+    rejected: 'Rejected',
+    ghosted: 'Ghosted',
+};
+
+export const sourceLabels: Record<Source, string> = {
+    linkedin: 'LinkedIn',
+    referral: 'Referral',
+    company_site: 'Company site',
+    job_board: 'Job board',
+    recruiter: 'Recruiter',
+    other: 'Other',
+};
+
+export const workModeLabels: Record<WorkMode, string> = { onsite: 'On-site', hybrid: 'Hybrid', remote: 'Remote' };
+
+export const employmentTypeLabels: Record<EmploymentType, string> = {
+    full_time: 'Full-time',
+    part_time: 'Part-time',
+    contract: 'Contract',
+    internship: 'Internship',
+};
+
+export const salaryPeriodLabels: Record<SalaryPeriod, string> = { month: 'per month', year: 'per year' };
+
+// Mirrors models.Company's JSON. Relationship and count fields are present only when the handler loads them.
+export interface Company {
+    id: number;
+    name: string;
+    website: string | null;
+    location: string | null;
+    notes: string | null;
+    applications?: Application[];
+    applications_count?: number;
+}
+
+// Mirrors models.Application's JSON.
+export interface Application {
+    id: number;
+    company_id: number;
+    title: string;
+    job_url: string | null;
+    source: Source;
+    location: string | null;
+    work_mode: WorkMode | null;
+    employment_type: EmploymentType | null;
+    salary_min: number | null;
+    salary_max: number | null;
+    salary_currency: string | null;
+    salary_period: SalaryPeriod | null;
+    status: Status;
+    applied_at: string | null;
+    resume_version: string | null;
+    job_description: string | null;
+    company?: Company;
+}

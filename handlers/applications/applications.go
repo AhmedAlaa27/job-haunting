@@ -1,0 +1,264 @@
+package applications
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/models"
+)
+
+// ApplicationForm holds the fields both the create and edit forms send.
+type ApplicationForm struct {
+	// Company is a name: an existing company of the user's, or a new one to create.
+	Company        string                 `json:"company"`
+	Title          string                 `json:"title"`
+	JobURL         *string                `json:"job_url"`
+	Source         models.Source          `json:"source"`
+	Location       *string                `json:"location"`
+	WorkMode       *models.WorkMode       `json:"work_mode"`
+	EmploymentType *models.EmploymentType `json:"employment_type"`
+	SalaryMin      *int64                 `json:"salary_min"`
+	SalaryMax      *int64                 `json:"salary_max"`
+	SalaryCurrency *string                `json:"salary_currency" transform:"uppercase"`
+	SalaryPeriod   *models.SalaryPeriod   `json:"salary_period"`
+	AppliedAt      *date.Date             `json:"applied_at"`
+	ResumeVersion  *string                `json:"resume_version"`
+	JobDescription *string                `json:"job_description"`
+}
+
+func (f *ApplicationForm) Rules() validation.Rules {
+	return validation.For(f, f.fields()...)
+}
+
+func (f *ApplicationForm) fields() []validation.FieldRules {
+	return []validation.FieldRules{
+		rule.Field(&f.Company, rule.Required, rule.Max(255)),
+		rule.Field(&f.Title, rule.Required, rule.Max(255)),
+		rule.Field(&f.JobURL, rule.Max(2048), rule.URL),
+		rule.Field(&f.Source, rule.Required, rule.In(models.Sources...)),
+		rule.Field(&f.Location, rule.Max(255)),
+		rule.Field(&f.WorkMode, rule.In(models.WorkModes...)),
+		rule.Field(&f.EmploymentType, rule.In(models.EmploymentTypes...)),
+		rule.Field(&f.SalaryMin, rule.Min(0)),
+		rule.Field(&f.SalaryMax, rule.Min(0), rule.GTE(&f.SalaryMin)),
+		rule.Field(&f.SalaryCurrency, rule.Size(3)),
+		rule.Field(&f.SalaryPeriod, rule.In(models.SalaryPeriods...)),
+		rule.Field(&f.ResumeVersion, rule.Max(255)),
+		rule.Field(&f.JobDescription, rule.Max(100_000)),
+	}
+}
+
+// StoreApplication adds the starting status, which only the create form has: later
+// status changes go through the pipeline (M4) so each one is recorded on the timeline.
+//
+// Embedding ApplicationForm "promotes" its fields, so f.Title works on a
+// StoreApplication and JSON decoding fills them as if they were declared here.
+type StoreApplication struct {
+	ApplicationForm
+	Status models.Status `json:"status"`
+}
+
+// Rules on StoreApplication hides the promoted ApplicationForm.Rules.
+func (f *StoreApplication) Rules() validation.Rules {
+	fields := append(f.fields(), rule.Field(&f.Status, rule.Required, rule.In(models.Statuses...)))
+
+	return validation.For(f, fields...)
+}
+
+func Index(r *web.Request) *web.Response {
+	applications, err := model.Query[models.Application]().
+		WhereEq("user_id", models.CurrentUser(r).ID).
+		With("company").
+		Latest("updated_at").
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Applications/Index", inertia.Props{"applications": applications})
+}
+
+func Create(r *web.Request) *web.Response {
+	return renderForm(r, nil)
+}
+
+func Store(r *web.Request) *web.Response {
+	form, err := r.Validate[StoreApplication]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	user := models.CurrentUser(r)
+	now := date.Now(r)
+	application := models.Application{
+		UserID:          user.ID,
+		Status:          form.Status,
+		StatusChangedAt: now,
+	}
+	form.apply(&application)
+	if application.Status == models.StatusApplied && application.AppliedAt == nil {
+		application.AppliedAt = new(date.Today(r))
+	}
+
+	// ponytail: position stays 0 and no "created" timeline event is written yet;
+	// M4's tracking package takes over creation, ordering and events.
+	err = db.Transaction(r, func(ctx context.Context) error {
+		company, err := firstOrCreateCompany(ctx, user.ID, form.Company)
+		if err != nil {
+			return err
+		}
+		application.CompanyID = company.ID
+
+		return model.Create(ctx, &application)
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "status", "Application added.")
+
+	return web.RedirectRoute("applications.show", "application", application.ID)
+}
+
+func Show(r *web.Request) *web.Response {
+	application, err := find(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if err := model.Load(r, &application, "company"); err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Applications/Show", inertia.Props{"application": application})
+}
+
+func Edit(r *web.Request) *web.Response {
+	application, err := find(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if err := model.Load(r, &application, "company"); err != nil {
+		return web.Fail(err)
+	}
+
+	return renderForm(r, &application)
+}
+
+func Update(r *web.Request) *web.Response {
+	application, err := find(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	form, err := r.Validate[ApplicationForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	form.apply(&application)
+	err = db.Transaction(r, func(ctx context.Context) error {
+		company, err := firstOrCreateCompany(ctx, application.UserID, form.Company)
+		if err != nil {
+			return err
+		}
+		application.CompanyID = company.ID
+
+		return model.Save(ctx, &application)
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "status", "Application saved.")
+
+	return web.RedirectRoute("applications.show", "application", application.ID)
+}
+
+func Destroy(r *web.Request) *web.Response {
+	application, err := find(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	// The timeline goes with it: application_events cascade on delete.
+	if err := model.Delete(r, &application); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "status", "Application deleted.")
+
+	return web.RedirectRoute("applications.index")
+}
+
+// apply copies the editable fields onto the application. Status, ownership and
+// the company (which may need creating) are set by the caller.
+func (f *ApplicationForm) apply(a *models.Application) {
+	a.Title = f.Title
+	a.JobURL = f.JobURL
+	a.Source = f.Source
+	a.Location = f.Location
+	a.WorkMode = f.WorkMode
+	a.EmploymentType = f.EmploymentType
+	a.SalaryMin = f.SalaryMin
+	a.SalaryMax = f.SalaryMax
+	a.SalaryCurrency = f.SalaryCurrency
+	a.SalaryPeriod = f.SalaryPeriod
+	a.AppliedAt = f.AppliedAt
+	a.ResumeVersion = f.ResumeVersion
+	a.JobDescription = f.JobDescription
+}
+
+// firstOrCreateCompany finds the user's company by name, ignoring case, or creates it.
+// This is the form's "type a new company name" shortcut.
+func firstOrCreateCompany(ctx context.Context, userID int64, name string) (models.Company, error) {
+	company, err := model.Query[models.Company]().
+		WhereEq("user_id", userID).
+		WhereRaw("lower(name) = lower(?)", name).
+		First(ctx)
+	if !errors.Is(err, sql.ErrNoRows) {
+		return company, err
+	}
+
+	company = models.Company{UserID: userID, Name: name}
+
+	return company, model.Create(ctx, &company)
+}
+
+// renderForm shows the create form (application nil) or the edit form, with the
+// user's company names for the company field's suggestions.
+func renderForm(r *web.Request, application *models.Application) *web.Response {
+	names, err := model.Query[models.Company]().
+		WhereEq("user_id", models.CurrentUser(r).ID).
+		OrderBy("name").
+		Pluck[string](r, "name")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Applications/Form", inertia.Props{
+		"application":  application,
+		"companyNames": names,
+	})
+}
+
+// find loads the application in the route and 404s unless the current user owns it.
+func find(r *web.Request) (models.Application, error) {
+	application, err := model.FromRoute[models.Application](r, "application")
+	if err != nil {
+		return application, err
+	}
+
+	return application, auth.Authorize(r, models.ManageApplication(&application))
+}

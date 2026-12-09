@@ -454,6 +454,12 @@ Keep the password hash and remember token out of JSON and page props with `json:
 - Route model binding: `model.FromRoute[T](r, "param")` returns a 404 when the row is missing [S8]. **Always check `row.UserID == currentUser.ID`** (or use a policy).
 - Policies are plain functions that return `auth.Ability[User]` [S2].
 - Migrations are forward-only Go files compiled into the binary [S2]. To "undo" a migration, write a new one.
+- ✅ **Built (M3):** tables `companies`, `applications`, `application_events` and `contacts`, with their models and factories. `application_contacts` arrives with M6; `reminders` and `google_connections` with M8. Choices made while building:
+  - **Ownership:** each model has one policy (`models.ManageCompany`, `models.ManageApplication`) that answers `auth.DenyAsNotFound()` for anyone but the owner. Handlers call it right after `model.FromRoute`.
+  - **Company picker:** the application form has one "Company" text field with a `<datalist>` of the user's companies. The handler finds that company by name, ignoring case, or creates it in the same transaction as the application. Company names are unique per user, ignoring case.
+  - **Deleting a company** that still has applications is refused with a message; the foreign key is `RESTRICT` as a backstop. Contacts' `company_id` is set to NULL instead.
+  - **Status:** chosen once, on the create form (starting at `applied` fills `applied_at` with today). The edit form has no status field; status changes belong to M4's `tracking/` package.
+  - **Not yet:** new applications get `position = 0` and no `created` event until M4 moves creation into `tracking/`. `users.timezone` comes with the first page that shows timestamps.
 
 ---
 
@@ -581,7 +587,9 @@ Delete reminder ─► sync_status=deleting ─► DeleteReminderEvent job ─�
 
 ## 11. Routes
 
-Shown in Laravel Go routing style [S8]. Handler package names are suggestions.
+Shown in Laravel Go routing style [S8].
+
+**Decision (M3):** handlers use only the standard resource verbs (`Index`, `Show`, `Create`, `Store`, `Edit`, `Update`, `Destroy`), as AGENTS.md requires. An action that doesn't fit those verbs gets its own small sub-resource package (moving a card updates the application's *status*; archiving creates or destroys an *archive*).
 
 ```go
 func Web(route *routing.Router, cfg *config.Config) {
@@ -614,22 +622,23 @@ func Web(route *routing.Router, cfg *config.Config) {
                 Show: applications.Show, Edit: applications.Edit, Update: applications.Update,
                 Destroy: applications.Destroy,
             })
-            route.Patch("/applications/{application}/status", applications.Move)     // drag & drop
-            route.Patch("/applications/{application}/archive", applications.Archive)
+            route.Patch("/applications/{application}/status", applicationstatus.Update) // drag & drop
+            route.Post("/applications/{application}/archive", archives.Store)           // archive
+            route.Delete("/applications/{application}/archive", archives.Destroy)       // unarchive
             route.Post("/applications/{application}/notes", notes.Store)
             route.Patch("/applications/{application}/notes/{event}", notes.Update)
             route.Delete("/applications/{application}/notes/{event}", notes.Destroy)
-            route.Post("/applications/{application}/contacts", appcontacts.Attach)
-            route.Delete("/applications/{application}/contacts/{contact}", appcontacts.Detach)
+            route.Post("/applications/{application}/contacts", appcontacts.Store)   // attach
+            route.Delete("/applications/{application}/contacts/{contact}", appcontacts.Destroy) // detach
             route.Prefix("/applications/{application}").Name("applications.").
                 Resource("reminders", routing.Resource{Store: reminders.Store, Update: reminders.Update, Destroy: reminders.Destroy})
-            route.Post("/reminders/{reminder}/retry", reminders.Retry)
+            route.Post("/reminders/{reminder}/retry", reminderretries.Store)
             route.Resource("companies", /* full resource */)
             route.Resource("contacts", /* full resource */)
             route.Get("/search", search.Index)
             route.Singleton("settings", routing.Singleton{Show: settings.Show, Update: settings.Update})
-            route.Get("/settings/calendar/connect", calendar.Connect)
-            route.Delete("/settings/calendar", calendar.Disconnect)
+            route.Get("/settings/calendar/connect", calendarconnections.Create) // redirects to Google
+            route.Delete("/settings/calendar", calendarconnections.Destroy)
         })
     })
     route.Fallback(pages.NotFound)
@@ -660,7 +669,8 @@ database/
 handlers/
   sessions/ registrations/ passwordresetlinks/ passwordresets/ emailverification/ verificationlinks/
   sociallogin/ dashboard/ applications/ notes/
-  appcontacts/ reminders/ companies/ contacts/ search/ settings/ calendar/
+  applicationstatus/ archives/ appcontacts/ reminders/ reminderretries/
+  companies/ contacts/ search/ settings/ calendarconnections/
 jobs/                     sync_reminder.go, delete_reminder_event.go
 models/                   user.go company.go application.go application_event.go
                           contact.go reminder.go google_connection.go
