@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/tracking"
 )
 
 type ContactForm struct {
@@ -47,7 +48,7 @@ func (f *ContactForm) apply(ctx context.Context, c *models.Contact) error {
 	c.Notes = f.Notes
 	c.CompanyID = nil
 	if f.Company != nil {
-		company, err := models.FirstOrCreateCompany(ctx, c.UserID, *f.Company)
+		company, err := tracking.FirstOrCreateCompany(ctx, c.UserID, *f.Company)
 		if err != nil {
 			return err
 		}
@@ -86,7 +87,11 @@ func Store(r *web.Request) *web.Response {
 			return err
 		}
 
-		return model.Create(ctx, &contact)
+		if err := model.Create(ctx, &contact); err != nil {
+			return err
+		}
+
+		return tracking.IndexContact(ctx, &contact)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -139,7 +144,11 @@ func Update(r *web.Request) *web.Response {
 			return err
 		}
 
-		return model.Save(ctx, &contact)
+		if err := model.Save(ctx, &contact); err != nil {
+			return err
+		}
+
+		return tracking.IndexContact(ctx, &contact)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -157,7 +166,14 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	// Its links to applications go with it (application_contacts cascades).
-	if err := model.Delete(r, &contact); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Delete(ctx, &contact); err != nil {
+			return err
+		}
+
+		return tracking.Unindex(ctx, tracking.KindContact, contact.ID)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

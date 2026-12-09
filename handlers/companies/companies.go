@@ -1,6 +1,8 @@
 package companies
 
 import (
+	"context"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -10,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/tracking"
 )
 
 type CompanyForm struct {
@@ -70,7 +73,14 @@ func Store(r *web.Request) *web.Response {
 		Location: form.Location,
 		Notes:    form.Notes,
 	}
-	if err := model.Create(r, &company); err != nil {
+	err := db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Create(ctx, &company); err != nil {
+			return err
+		}
+
+		return tracking.IndexCompany(ctx, &company)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
@@ -121,11 +131,19 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	err = model.Update(r, &company, db.Values{
-		"name":     form.Name,
-		"website":  form.Website,
-		"location": form.Location,
-		"notes":    form.Notes,
+	// A rename also rewrites the company's applications and contacts in the index.
+	err = db.Transaction(r, func(ctx context.Context) error {
+		err := model.Update(ctx, &company, db.Values{
+			"name":     form.Name,
+			"website":  form.Website,
+			"location": form.Location,
+			"notes":    form.Notes,
+		})
+		if err != nil {
+			return err
+		}
+
+		return tracking.IndexCompany(ctx, &company)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -153,7 +171,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Back()
 	}
 
-	if err := model.Delete(r, &company); err != nil {
+	if err := tracking.DeleteCompany(r, &company); err != nil {
 		return web.Fail(err)
 	}
 

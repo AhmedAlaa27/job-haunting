@@ -42,7 +42,16 @@ export default function AppLayout({ title, actions, wide = false, children }: Pr
                         );
                     })}
                 </nav>
-                <Form action="/logout" method="post" className="ml-auto">
+                <Form action="/search" method="get" className="ml-auto">
+                    <input
+                        type="search"
+                        name="q"
+                        aria-label="Search"
+                        placeholder="Search…"
+                        className="w-48 rounded-md border border-gray-300 px-2 py-1 text-sm focus:border-gray-900 focus:outline-none"
+                    />
+                </Form>
+                <Form action="/logout" method="post">
                     <button type="submit" className="text-sm text-gray-700 hover:underline">
                         Log out
                     </button>

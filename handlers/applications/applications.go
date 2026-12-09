@@ -153,7 +153,7 @@ func Store(r *web.Request) *web.Response {
 	// Creating the company and the application together means a failure leaves neither.
 	// tracking.CreateApplication's own transaction nests inside this one.
 	err = db.Transaction(r, func(ctx context.Context) error {
-		company, err := models.FirstOrCreateCompany(ctx, user.ID, form.Company)
+		company, err := tracking.FirstOrCreateCompany(ctx, user.ID, form.Company)
 		if err != nil {
 			return err
 		}
@@ -227,13 +227,16 @@ func Update(r *web.Request) *web.Response {
 
 	form.apply(&application)
 	err = db.Transaction(r, func(ctx context.Context) error {
-		company, err := models.FirstOrCreateCompany(ctx, application.UserID, form.Company)
+		company, err := tracking.FirstOrCreateCompany(ctx, application.UserID, form.Company)
 		if err != nil {
 			return err
 		}
 		application.CompanyID = company.ID
+		if err := model.Save(ctx, &application); err != nil {
+			return err
+		}
 
-		return model.Save(ctx, &application)
+		return tracking.IndexApplication(ctx, &application)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -251,7 +254,14 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	// The timeline goes with it: application_events cascade on delete.
-	if err := model.Delete(r, &application); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Delete(ctx, &application); err != nil {
+			return err
+		}
+
+		return tracking.UnindexApplication(ctx, application.ID)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

@@ -40,6 +40,9 @@ func CreateApplication(ctx context.Context, app *models.Application) error {
 		if err := model.Create(ctx, &event); err != nil {
 			return err
 		}
+		if err := IndexApplication(ctx, app); err != nil {
+			return err
+		}
 
 		return placeInColumn(ctx, app, 0)
 	})

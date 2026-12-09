@@ -30,6 +30,9 @@ func AddNote(ctx context.Context, app *models.Application, body string, occurred
 		if err := model.Create(ctx, &note); err != nil {
 			return err
 		}
+		if err := indexNote(ctx, &note); err != nil {
+			return err
+		}
 
 		return touch(ctx, app.ID)
 	})
@@ -46,6 +49,9 @@ func UpdateNote(ctx context.Context, note *models.ApplicationEvent, body string,
 		if err := model.Update(ctx, note, db.Values{"body": body, "occurred_at": occurredAt}); err != nil {
 			return err
 		}
+		if err := indexNote(ctx, note); err != nil {
+			return err
+		}
 
 		return touch(ctx, note.ApplicationID)
 	})
@@ -58,6 +64,9 @@ func DeleteNote(ctx context.Context, note *models.ApplicationEvent) error {
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		if err := model.Delete(ctx, note); err != nil {
+			return err
+		}
+		if err := Unindex(ctx, KindNote, note.ID); err != nil {
 			return err
 		}
 

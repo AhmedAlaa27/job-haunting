@@ -21,6 +21,7 @@ import (
 	"app/handlers/passwordresetlinks"
 	"app/handlers/passwordresets"
 	"app/handlers/registrations"
+	"app/handlers/search"
 	"app/handlers/sessions"
 	"app/handlers/sociallogin"
 	"app/handlers/verificationlinks"
@@ -56,6 +57,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Middleware(auth.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
 			route.Get("/", dashboard.Show).Name("dashboard")
+			route.Get("/search", search.Index).Name("search")
 			route.Resource("applications", routing.Resource{
 				Index: applications.Index, Create: applications.Create, Store: applications.Store,
 				Show: applications.Show, Edit: applications.Edit, Update: applications.Update,

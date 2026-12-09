@@ -593,6 +593,12 @@ Delete reminder ─► sync_status=deleting ─► DeleteReminderEvent job ─�
 
 **Pros:** fast and ranked, no extra infrastructure. **Cons:** a second write per change, and the index must be rebuilt if it ever gets out of sync. Add a `search:rebuild` console command (custom commands implement `Name`, `Description`, `Run` [S2]).
 
+✅ **Built (M7):** `search_documents(kind, ref_id, user_id, parent_id UNINDEXED; title, body)`. `user_id` was added so every search is scoped to its user, and `parent_id` so a note result links to its application. All index code is in `tracking/search_index.go`:
+- `Search` turns the input into quoted prefix terms (`"word"*`, all required). Anything that isn't a letter or digit is dropped, so quotes and FTS5 operators can't break the query. Results are ranked with `bm25` (title weighted 10×, body 1×), capped at 50, with a body `snippet` whose match markers are control characters rendered by React as `<mark>`, never as HTML.
+- Every write that changes searchable text updates the index in the same transaction: application create/update/delete (deleting also drops its notes), company create/update/delete (a rename re-indexes its applications and contacts, which include the company name), contact create/update/delete, and notes. `FirstOrCreateCompany` moved to `tracking` because the companies it creates must be indexed.
+- `laravel search:rebuild` empties and refills the index.
+- The page is `/search?q=`, with search-as-you-type (250 ms debounce) and a search box in the top bar.
+
 ---
 
 ## 11. Routes
