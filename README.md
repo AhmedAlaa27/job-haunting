@@ -1,34 +1,77 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Job Hunting Dashboard
 
-## About Laravel
+A personal, single-user tracker for job applications: a Kanban board of every application, a timeline of what happened, the people involved, and interview reminders that land in Google Calendar.
 
-Laravel for Go is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+Built with [Laravel for Go](https://laravel.com/go/docs) (0.x beta), Inertia + React + TypeScript + Tailwind, and SQLite. It ships as one Go binary.
 
-- [Simple, fast routing engine](https://laravel.com/go/docs/routing).
-- Expressive [request validation](https://laravel.com/go/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/go/docs/session) and [cache](https://laravel.com/go/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/go/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/go/docs/migrations).
-- [Robust background job processing](https://laravel.com/go/docs/queues).
-- [Concurrent task management](https://laravel.com/go/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/go/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/go/docs/broadcasting).
-- Modern full-stack frontend integration with [Inertia](https://laravel.com/go/docs/inertia).
+## Features
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- **Board:** drag cards between Saved, Applied, Screening, Interview, Offer, Rejected and Ghosted, with the keyboard or by touch too. Every move is recorded on the application's timeline.
+- **Applications:** role, company, salary, source, work mode, job description; filters and sorting; archiving.
+- **Timeline and notes:** an append-only history per application; notes can be back-dated.
+- **Companies and contacts:** link recruiters, hiring managers and referrers to applications with a role.
+- **Search:** full-text search across applications, companies, contacts and notes (SQLite FTS5), as you type.
+- **Google Calendar reminders:** interviews and follow-ups go to a "Job Hunt" calendar the app creates, with a phone reminder. Calendar access is connected separately from sign-in and only reaches that one calendar.
+- **Accounts:** email and password (verification, password reset, rate-limited login) or Google sign-in. Registration closes after the first account.
+- **Backups:** download a consistent copy of the database from Settings.
 
-## Learning Laravel
+## Running it locally
 
-Laravel for Go has extensive and thorough [documentation](https://laravel.com/go/docs), making it a breeze to get started with the framework. If you're new to Laravel for Go, start with the [installation guide](https://laravel.com/go/docs/installation).
+Requirements: Go 1.27, Node.js 22.18+ or 24+, and optionally the [`laravel` CLI](https://laravel.com/go/docs/installation) (otherwise use `go run .` wherever these steps say `laravel`).
 
-## Code of Conduct
+```shell
+cp .env.example .env
+laravel key:generate
+npm ci
+laravel migrate
+laravel dev
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+`laravel dev` runs the web server, the queue worker and Vite together. Open <http://localhost:8000> and register: the first account is yours, and registration closes after it. Emails (verification, password reset) are written to the `laravel dev` output while `MAIL_MAILER=log`.
 
-## Security Vulnerabilities
+### Google sign-in and Calendar (optional)
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+1. In the Google Cloud console, create an OAuth client of type **Web application** with the redirect URI `http://localhost:8000/auth/google/callback`.
+2. Enable the **Google Calendar API**, and add the scope `https://www.googleapis.com/auth/calendar.app.created` under **Google Auth Platform → Data Access**.
+3. While the app is in **Testing**, add your Google account under **Audience → Test users**.
+4. Put the client ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+Then use **Continue with Google** on the login page, and **Settings → Connect Google Calendar** for reminders. In Testing mode Google ends the calendar connection after 7 days; reconnect it from Settings.
+
+## Development
+
+| Task | Command |
+| --- | --- |
+| Go tests | `go test -race ./...` |
+| Go format and vet | `gofmt -l .` and `go vet ./...` |
+| Frontend lint, format and types | `npm run check` and `npm run types:check` |
+| Frontend build | `npm run build` |
+| Routes | `laravel route:list` |
+| Rebuild the search index | `laravel search:rebuild` |
+
+The design, decisions and their reasons live in [`docs/DESIGN.md`](docs/DESIGN.md). Conventions for working in the codebase are in [`AGENTS.md`](AGENTS.md).
+
+## Deployment
+
+The app runs on [Railway](https://railway.com)'s Free plan: one container (see the [`Dockerfile`](Dockerfile)) runs the web server and the queue worker, with the SQLite database on a volume mounted at `/data`.
+
+**Releasing.** `main` is the deploy branch, and only GitHub Actions may push to it. Work happens on `dev`. To release, run **Actions → Release dev to main → Run workflow**: it checks out `dev`, runs the frontend checks and build, `gofmt`, `go vet` and the race tests, builds the Docker image, then fast-forwards `main` to `dev`. Railway deploys every push to `main`.
+
+**Railway service.** Deploy the `main` branch, add a volume mounted at `/data`, generate a domain on port `8080`, and set these variables:
+
+| Variable | Value |
+| --- | --- |
+| `APP_KEY` | A new key from `go run . key:generate --show`. Keep a copy: restoring a backup needs the same key. |
+| `APP_URL` | `https://<your-service>.up.railway.app` |
+| `PORT` | `8080` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From the Google Cloud console |
+| `MAIL_MAILER`, `RESEND_API_KEY`, `MAIL_FROM_ADDRESS` | `resend`, your [Resend](https://resend.com) API key, `onboarding@resend.dev` |
+| `APP_NAME` (optional) | Shown in the header and in emails |
+
+Railway's Free plan blocks SMTP, so email goes through Resend's HTTPS API. Without a domain of your own, Resend only delivers to your Resend account's address. Add `https://<your-service>.up.railway.app/auth/google/callback` to the OAuth client's redirect URIs.
+
+**Backups.** Railway's Free plan has no volume backups. Use **Settings → Download backup** regularly and keep the files off Railway. To restore, put the file at `/data/database.sqlite` and start the app with the same `APP_KEY`.
 
 ## License
 
-Laravel for Go is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+See [`LICENSE.md`](LICENSE.md).
