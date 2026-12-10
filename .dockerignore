@@ -1,0 +1,14 @@
+# Keep secrets, local data and build output out of the image build context.
+.git
+.env
+.env.*
+!.env.example
+*.sqlite*
+node_modules
+public/build
+public/hot
+bootstrap/ssr
+storage/logs/*
+storage/framework/air*
+.playwright-mcp
+app

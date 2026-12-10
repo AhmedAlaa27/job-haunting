@@ -31,6 +31,14 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			// In production, Railway's edge proxy terminates HTTPS and is the only hop in
+			// front of the app, so trusting whichever proxy calls us gives the visitor's
+			// real IP (for login rate limiting) and https:// URLs. Locally there is no
+			// proxy, and trusting one would let anyone forge X-Forwarded-For.
+			if cfg.App.Env == config.Production {
+				m.Proxies = []string{"*"}
+			}
+
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{

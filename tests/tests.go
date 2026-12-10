@@ -17,6 +17,10 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			"BROADCAST_CONNECTION": "discard",
 			"CACHE_STORE":          "memory",
 			"FEATURE_STORE":        "memory",
+			// Placeholders so the Google client exists without real credentials (CI has
+			// none); tests fake every request to Google.
+			"GOOGLE_CLIENT_ID":     "test-client-id",
+			"GOOGLE_CLIENT_SECRET": "test-client-secret",
 			"INERTIA_SSR":          "false",
 			"MAIL_MAILER":          "log",
 			"OTEL_SDK_DISABLED":    "true",

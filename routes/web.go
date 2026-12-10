@@ -13,6 +13,7 @@ import (
 	"app/handlers/applications"
 	"app/handlers/applicationstatus"
 	"app/handlers/archives"
+	"app/handlers/backups"
 	"app/handlers/calendarconnections"
 	"app/handlers/companies"
 	"app/handlers/contacts"
@@ -81,6 +82,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Singleton("settings", routing.Singleton{Show: settings.Show, Update: settings.Update})
 			route.Get("/settings/calendar/connect", calendarconnections.Create)
 			route.Delete("/settings/calendar", calendarconnections.Destroy)
+			route.Get("/settings/backup", backups.Show)
 			route.Resource("companies", routing.Resource{
 				Index: companies.Index, Create: companies.Create, Store: companies.Store,
 				Show: companies.Show, Edit: companies.Edit, Update: companies.Update,

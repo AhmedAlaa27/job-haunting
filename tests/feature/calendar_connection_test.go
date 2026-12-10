@@ -126,3 +126,11 @@ func TestUsersCanChangeTheirTimezone(t *testing.T) {
 
 	client.AssertDatabaseHas("users", db.Values{"id": user.ID, "timezone": "Europe/Berlin"})
 }
+
+// The download itself runs VACUUM INTO, which SQLite refuses inside the transaction
+// every test runs in, so it's checked against a real file database instead (M9).
+func TestGuestsCannotDownloadABackup(t *testing.T) {
+	client := tests.New(t)
+
+	client.Get("/settings/backup").AssertRedirect("/login")
+}

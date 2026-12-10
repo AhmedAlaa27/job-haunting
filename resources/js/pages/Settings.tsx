@@ -77,6 +77,18 @@ export default function Settings({ calendar, googleSignInLinked }: Props) {
                 )}
             </section>
 
+            <section className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-6 text-sm">
+                <h2 className="font-medium">Backup</h2>
+                <p className="text-gray-700">
+                    Download a copy of all your data (one SQLite file). The server has no automatic backups, so keep a
+                    recent copy on your computer.
+                </p>
+                {/* A plain link: the browser downloads the file instead of Inertia visiting a page. */}
+                <a href="/settings/backup" className="self-start text-gray-900 underline">
+                    Download backup
+                </a>
+            </section>
+
             <section className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-6 text-sm">
                 <h2 className="font-medium">Sign-in</h2>
                 <p className="text-gray-700">

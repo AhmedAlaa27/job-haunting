@@ -214,16 +214,18 @@ One user (me). Registration closes after the first account is created. All data 
 - Two OAuth flows to build and test.
 - The social-login package's callback assumes a login flow, so the callback has to branch (see §9.4).
 
-### 4.6 Deployment shape: one deployable, one server
+### 4.6 Deployment shape: one deployable, one container
 
-**Decision:** Everything ships together: the Go binary + `public/` + `storage/`, on one VPS.
+**Decision (changed in M9 by the owner):** Everything ships together in one Docker image (Go binary + `public/`), deployed to **Railway's Free plan**, with the SQLite file on a Railway volume. The original plan was a VPS; the owner wants a free deployment, and free VPS options were rejected (Oracle Always Free: card-checked sign-up, idle reclamation of a one-user app, account-ban risk; Google Cloud e2-micro: paid IPv4; Render Free: no persistent disk).
 
-**Why:** It's simple to operate, and SQLite requires a single server anyway (§4.2). Flavio's guide deploys the binary with `public/` and `storage/` copied next to it; the views are compiled into the binary [S2-b].
+**Why Railway Free:** $5 of usage per month with no card (the app idles at ~12 MB of RAM), a 0.5 GB volume for SQLite, automatic HTTPS on a `*.up.railway.app` address, and deploys from GitHub. The owner already used it.
 
-**Processes (both from the same binary)**
+**Trade-offs:** the service sleeps after 5–10 idle minutes and wakes on the next request; one volume, and no Railway backups on Free (§17.5); outbound SMTP is blocked (email must use an HTTPS API, §17.4); no custom domain, so the Google app stays in Testing (calendar reconnect every 7 days, §19 V7).
+
+**Processes (both from the same binary, in the same container, §17.3)**
 
 1. `./app`: the web server
-2. `./app queue:work`: the queue worker (sends verification emails and syncs Calendar events)
+2. `./app queue:work`: the queue worker (sends emails and syncs Calendar events)
 
 The compiled binary itself provides `route:list`, `queue:work` and `schedule:run` [S2]. The scheduler isn't needed in v1.
 
@@ -778,35 +780,38 @@ BCRYPT_ROUNDS=...                 # optional; auth.Attempt rehashes when raised 
 
 ### 17.1 Target
 
-One small Linux VPS with **local disk** (required by SQLite, §4.2).
+Railway Free plan (§4.6): one service built from the repo's `Dockerfile`, one volume mounted at `/data` holding `database.sqlite`, and Railway's `*.up.railway.app` HTTPS address.
 
-### 17.2 Build
+### 17.2 Build (`Dockerfile`, multi-stage)
 
-```bash
-npm ci && npm run build                                   # → public/build [S9]
-GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o app . # stripped binary [S2]
-```
+1. `node:24-alpine`: `npm ci && npm run build` → `public/build`.
+2. `golang:1.27-alpine`: `CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"`. The SQLite driver is pure Go, so the binary is static.
+3. `alpine:3.22` runtime with `ca-certificates`: the binary, `public/`, an empty `storage/`. Image ≈ 68 MB. Production defaults are set as `ENV` (`APP_ENV=production`, `APP_DEBUG=false`, `SERVER_HOST=0.0.0.0`, `DATABASE_URL=sqlite:/data/database.sqlite`, `LOG_CHANNEL=stderr`, `INERTIA_SSR=false`, `SERVER_MAX_CONNECTIONS=512`). No server-side rendering in production, so no Node at runtime.
 
-### 17.3 Ship
+### 17.3 Run (`docker-entrypoint.sh`, `railway.json`)
 
-Copy `app` + `public/` + `storage/` (persist `storage/` across deploys; it holds the database). Views are already inside the binary [S2-b].
+- Maps Railway's `PORT` to `SERVER_PORT`, runs `./app migrate --force`, then starts `./app queue:work` and `./app` side by side (a Railway volume attaches to one service, so both processes share the container).
+- Forwards SIGTERM to both, so requests drain and the worker finishes its job (exit 0). If either process dies, it stops the other and exits non-zero; `railway.json` restarts on failure (10 retries) and health-checks `/up`.
+- `bootstrap/app.go` trusts the calling proxy (`m.Proxies = ["*"]`) **only in production**: Railway's edge is the only hop, so `r.IP()` is the visitor's (login rate limiting) and cookies get `Secure` from `X-Forwarded-Proto`. Production answers only the `APP_URL` host (forged `Host` → 400); `/up` answers any host, so Railway's health checker works.
+- Verified locally with Docker (M9): migrations, both processes, register → verify (link from the log mailer) → create → search, `Secure`/`HttpOnly` cookies behind a simulated HTTPS proxy, 12.5 MB RAM, graceful stop.
 
-### 17.4 Run
+### 17.4 Configuration on Railway
 
-- Environment: `APP_ENV=production`, `APP_KEY`, `SERVER_HOST`. Graceful SIGTERM drain defaults to 20 s [S2].
-- Migrate on deploy: `./app migrate --force` [S2].
-- Two long-running processes under a process manager such as systemd: `./app` and `./app queue:work`.
-- Put a TLS-terminating reverse proxy in front, and configure proxy trust (v0.2.0 changed proxy trust [S2], so follow the current docs).
+Variables: `APP_KEY` (a new one: `go run . key:generate --show`; **keep a copy**, it decrypts the stored Calendar token), `APP_URL=https://<service>.up.railway.app`, `PORT=8080`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, optionally `APP_NAME`.
+
+**Decision (M9, owner): email through Resend's free tier** (`MAIL_MAILER=resend`, `RESEND_API_KEY`, `MAIL_FROM_ADDRESS=onboarding@resend.dev`). It's an HTTPS API, so Railway's SMTP block doesn't apply. Without an own domain, Resend sends only to the address of the Resend account, so that must be the app account's email; fine for one user. The `log` mailer (links in Railway's logs, kept 3 days) is the fallback.
+
+**Releases (M9, owner):** `main` is the deploy branch and nobody pushes to it directly (a GitHub ruleset allows only GitHub Actions). `.github/workflows/release.yml` ("Release dev to main", run manually, mirrored from the owner's `bsky-bot`) checks out `dev`, runs the frontend checks and build, gofmt, vet, `go test -race`, builds the Docker image, then fast-forwards `main` to `dev` (a diverged `main` is rejected, never merged). Railway deploys every push to `main`. The Go tests carry placeholder Google credentials (`tests/tests.go`), because CI has no `.env`. Google Cloud: add `https://<service>.up.railway.app/auth/google/callback` as an authorized redirect URI.
 
 ### 17.5 SQLite operations
 
-- Enable WAL and set `busy_timeout` (§4.2).
-- **Backups:** `sqlite3 app.db ".backup /path/backup.db"` uses SQLite's online backup interface and is safe while the database is in use [S21]. Litestream goes further: it watches the WAL and continuously ships changes to object storage [S21].
-- Test a restore once.
+- WAL and `busy_timeout` are set (§4.2).
+- **Backups:** Railway volume backups need the Pro plan. Instead, **Settings → Download backup** (`GET /settings/backup`, `handlers/backups`) streams a consistent snapshot made with `VACUUM INTO` (safe while the app runs, includes the WAL). Keep recent copies off Railway. The whole database is exported, which is fine only because the app is single-user.
+- **Restore (tested in M9):** put the file at `/data/database.sqlite` on a volume and start the container with the **same `APP_KEY`**: migrations report nothing pending, the password login works, and the data and search index are intact. (Not unit-tested: SQLite refuses `VACUUM INTO` inside the transaction each test runs in.)
 
-### 17.6 Alternative considered
+### 17.6 Alternatives considered
 
-Laravel Cloud detects `go.mod` and needs no Dockerfile [S2]; it offers managed Postgres/MySQL and scale-to-zero compute [S1-b]. **Not chosen**, because SQLite needs one persistent server with local disk.
+Laravel Cloud detects `go.mod` and needs no Dockerfile [S2], but isn't free. Oracle Cloud Always Free, Fly.io's new Free plan, Render Free, Google Cloud e2-micro and a home PC behind Tailscale Funnel were compared in M9; see §4.6 for why Railway won.
 
 ---
 
@@ -823,7 +828,7 @@ Each milestone ends with passing tests and a working demo.
 7. **M6 Contacts.** Contacts CRUD, attach/detach with roles.
 8. **M7 Search.** FTS5 table, indexing in `tracking/`, `search:rebuild`, the search page and top-bar search.
 9. **M8 Calendar spike** (§9.1 and §9.4 verifications), then the connect flow, reminders and the sync jobs.
-10. **M9 Deploy.** Build, VPS, process manager, TLS, backups, restore test.
+10. **M9 Deploy.** Build, Railway Free (was: VPS), container with server + worker, TLS via Railway, backups (download), restore test.
 
 ---
 
