@@ -41,6 +41,17 @@ export const statusLabels: Record<Status, string> = {
     ghosted: 'Ghosted',
 };
 
+// Each status has its own background color, defined in app.css.
+export const statusColors: Record<Status, string> = {
+    saved: 'bg-saved',
+    applied: 'bg-applied',
+    screening: 'bg-screening',
+    interview: 'bg-interview',
+    offer: 'bg-offer',
+    rejected: 'bg-rejected',
+    ghosted: 'bg-ghosted',
+};
+
 export const sourceLabels: Record<Source, string> = {
     linkedin: 'LinkedIn',
     referral: 'Referral',

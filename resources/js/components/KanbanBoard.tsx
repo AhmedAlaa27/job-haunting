@@ -156,7 +156,7 @@ export default function KanbanBoard({ applications, nextReminders, now }: Props)
             onDragEnd={onDragEnd}
             onDragCancel={onDragCancel}
         >
-            <div className="flex items-start gap-4 overflow-x-auto pb-4">
+            <div className="flex items-start gap-2 overflow-x-auto pb-4">
                 {statuses.map((status) => (
                     <KanbanColumn
                         key={status}

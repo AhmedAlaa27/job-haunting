@@ -12,10 +12,19 @@ export default function QuickAdd() {
             method="post"
             options={{ preserveScroll: true }}
             resetOnSuccess
-            className="flex flex-col gap-2 border-t border-gray-200 pt-3"
+            className="flex flex-col gap-2 rounded-lg border-2 border-dashed border-gray-500 bg-drop p-3"
         >
             {({ errors, processing }) => (
                 <>
+                    <h3 className="flex items-center gap-2.5 font-black">
+                        <span
+                            aria-hidden="true"
+                            className="flex size-8 -rotate-6 items-center justify-center rounded-md bg-gray-900 text-xl text-white"
+                        >
+                            +
+                        </span>
+                        Add a job
+                    </h3>
                     <input type="hidden" name="status" value="saved" />
                     <input type="hidden" name="back" value="1" />
                     <input
@@ -50,7 +59,7 @@ export default function QuickAdd() {
                     <button
                         type="submit"
                         disabled={processing}
-                        className="rounded-md bg-gray-900 px-2 py-1 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
+                        className="rounded-md bg-gray-900 px-2 py-2 text-sm font-semibold text-white shadow-[0_3px_0_rgb(0_0_0/0.25)] hover:bg-gray-700 disabled:opacity-50"
                     >
                         Add
                     </button>

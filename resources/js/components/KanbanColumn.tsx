@@ -3,7 +3,8 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { type ReactNode, useState } from 'react';
 
 import ApplicationCard from '@/components/ApplicationCard';
-import { type Application, type Reminder, type Status, statusLabels } from '@/types';
+import Icon from '@/components/Icon';
+import { type Application, type Reminder, type Status, statusColors, statusLabels } from '@/types';
 
 interface Props {
     status: Status;
@@ -34,18 +35,22 @@ export default function KanbanColumn({
         <section
             ref={setNodeRef}
             aria-label={statusLabels[status]}
-            className={`flex w-64 shrink-0 flex-col gap-3 rounded-lg p-3 ${isOver ? 'bg-gray-200' : 'bg-gray-100'}`}
+            className={`flex flex-col gap-3 rounded-lg p-1.5 ${open ? 'min-w-42 flex-1 basis-0' : 'w-32 shrink-0'} ${isOver ? 'bg-gray-200' : ''}`}
         >
-            <header className="flex items-center justify-between text-sm font-medium">
-                <span>
-                    {statusLabels[status]} <span className="text-gray-500">{applications.length}</span>
+            <header className="flex flex-wrap items-center gap-2">
+                <span
+                    className={`flex size-7 items-center justify-center rounded-md text-on-status ${statusColors[status]}`}
+                >
+                    <Icon name={status} className="size-3.5" />
                 </span>
+                <h2 className="text-sm font-semibold">{statusLabels[status]}</h2>
+                <span className="ml-auto font-mono text-xs text-gray-500">{applications.length}</span>
                 {collapsible && (
                     <button
                         type="button"
                         aria-expanded={open}
                         onClick={() => setExpanded(!expanded)}
-                        className="text-xs text-gray-600 hover:underline"
+                        className="text-xs font-medium text-gray-600 hover:underline"
                     >
                         {open ? 'Hide' : 'Show'}
                     </button>

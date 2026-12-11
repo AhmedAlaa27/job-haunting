@@ -4,7 +4,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { usePage } from '@inertiajs/react';
 
 import { daysAgo, formatDateTime } from '@/lib/dates';
-import type { Application, Reminder } from '@/types';
+import { type Application, type Reminder, statusColors } from '@/types';
 
 interface Props {
     application: Application;
@@ -18,18 +18,31 @@ interface Props {
 export function CardBody({ application: a, next, now }: Props) {
     const timeZone = usePage().props.user?.timezone ?? 'UTC';
 
+    const company = a.company?.name ?? '';
+
     return (
-        <div className="flex flex-col gap-1 rounded-md border border-gray-200 bg-white p-3 text-sm shadow-sm">
-            <Link href={`/applications/${a.id}`} className="font-medium hover:underline">
-                {a.title}
-            </Link>
-            <span className="text-gray-700">{a.company?.name}</span>
+        <div className="overflow-hidden rounded-lg border border-gray-200 bg-white text-sm wrap-anywhere shadow-sm">
             {next && (
-                <span className="text-xs text-indigo-700">
-                    ⏰ {next.title} · {formatDateTime(next.starts_at, timeZone)}
-                </span>
+                <p className="bg-stripes px-3 py-2 text-xs font-bold text-on-status">
+                    {next.title} · {formatDateTime(next.starts_at, timeZone)}
+                </p>
             )}
-            <span className="text-xs text-gray-500">Updated {daysAgo(a.updated_at, now)}</span>
+            <div className="flex flex-col items-start gap-1.5 p-3">
+                <span className="flex items-center gap-2 text-xs font-medium text-gray-600">
+                    <span
+                        aria-hidden="true"
+                        className={`flex size-6.5 shrink-0 items-center justify-center rounded-md font-black text-on-status uppercase ${statusColors[a.status]}`}
+                    >
+                        {/* Array.from splits by code point, so an emoji isn't cut in half. */}
+                        {Array.from(company)[0]}
+                    </span>
+                    {company}
+                </span>
+                <Link href={`/applications/${a.id}`} className="text-[0.9375rem] font-semibold hover:underline">
+                    {a.title}
+                </Link>
+                <span className="font-mono text-[0.6875rem] text-gray-500">Updated {daysAgo(a.updated_at, now)}</span>
+            </div>
         </div>
     );
 }

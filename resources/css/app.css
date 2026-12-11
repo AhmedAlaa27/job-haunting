@@ -6,9 +6,108 @@
 
 @source inline("flex items-center justify-between gap-1 rounded-md border border-gray-200 border-gray-300 border-gray-900 bg-gray-900 hover:bg-gray-50 px-3 py-1.5 text-sm text-white text-gray-400 text-gray-700");
 
+/* dark: variants follow the .dark class that app.html and the sidebar button set. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
     --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+        'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    /* Chunky type and round corners for the whole app. */
+    --font-weight-medium: 600;
+    --font-weight-semibold: 800;
+    --radius-md: 0.625rem;
+    --radius-lg: 0.875rem;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 14px rgb(0 0 0 / 0.07);
+
+    /*
+     * Tailwind's grays are remapped to warm tones, so ordinary classes follow the
+     * theme. "white" is the card surface and "gray-900" is the text color; .dark
+     * below swaps them to a dark surface and light text.
+     */
+    --color-white: #fdfcf9;
+    --color-gray-50: #f7f5f0;
+    --color-gray-100: #efebe3;
+    --color-gray-200: #e4dfd5;
+    --color-gray-300: #d3cdc1;
+    --color-gray-400: #8f8a80;
+    --color-gray-500: #69655d;
+    --color-gray-600: #5c5850;
+    --color-gray-700: #4d4943;
+    --color-gray-800: #3a3631;
+    --color-gray-900: #2a2723;
+
+    --color-sidebar: #f1eee7;
+    --color-hero: #e3e6f6;
+    --color-drop: #f8ecbb;
+
+    /* One pastel per application status. Text on them is always on-status. */
+    --color-saved: #f0cba0;
+    --color-applied: #a9b6ef;
+    --color-screening: #d3c8f3;
+    --color-interview: #f6dc84;
+    --color-offer: #abe3c3;
+    --color-rejected: #f2aea6;
+    --color-ghosted: #f1c0d8;
+    --color-stripe: #efd06a;
+    --color-on-status: #111111;
+}
+
+.dark {
+    color-scheme: dark;
+
+    --color-white: #1e1d1b;
+    --color-gray-50: #161513;
+    --color-gray-100: #272523;
+    --color-gray-200: #34312e;
+    --color-gray-300: #46423d;
+    --color-gray-400: #77726a;
+    --color-gray-500: #9a958b;
+    --color-gray-600: #ada89e;
+    --color-gray-700: #c2bdb3;
+    --color-gray-800: #d6d1c8;
+    --color-gray-900: #e6e2da;
+
+    --color-sidebar: #121110;
+    --color-hero: #33374a;
+    --color-drop: #37321f;
+
+    --color-saved: #cca477;
+    --color-applied: #8091d0;
+    --color-screening: #ada0c8;
+    --color-interview: #d9c06a;
+    --color-offer: #8ac4a6;
+    --color-rejected: #d0918a;
+    --color-ghosted: #cc9ab3;
+    --color-stripe: #cbb15a;
+
+    --color-red-50: #3a1f1c;
+    --color-red-500: #e0766c;
+    --color-red-600: #ef8f85;
+    --color-red-700: #f2a39a;
+    --color-green-50: #1c3327;
+    --color-green-700: #8fd6ae;
+    --color-green-800: #a8e3c1;
+    --color-blue-50: #222c45;
+    --color-blue-700: #a9bdf5;
+    --color-yellow-100: #5a4c1c;
+}
+
+@layer base {
+    body {
+        background-color: var(--color-gray-50);
+        color: var(--color-gray-900);
+    }
+
+    h1,
+    h2 {
+        letter-spacing: -0.02em;
+    }
+}
+
+/* Diagonal stripes behind a card's upcoming reminder. */
+@utility bg-stripes {
+    background-image: repeating-linear-gradient(135deg, var(--color-interview) 0 8px, var(--color-stripe) 8px 16px);
 }
