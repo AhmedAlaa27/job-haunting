@@ -30,15 +30,27 @@ type Source string
 
 const (
 	SourceLinkedIn    Source = "linkedin"
+	SourceWuzzuf      Source = "wuzzuf"
+	SourceForasna     Source = "forasna"
+	SourceBayt        Source = "bayt"
+	SourceIndeed      Source = "indeed"
+	SourceGlassdoor   Source = "glassdoor"
+	SourceGulfTalent  Source = "gulftalent"
+	SourceNaukrigulf  Source = "naukrigulf"
+	SourceTanqeeb     Source = "tanqeeb"
+	SourceFacebook    Source = "facebook"
 	SourceReferral    Source = "referral"
-	SourceCompanySite Source = "company_site"
-	SourceJobBoard    Source = "job_board"
 	SourceRecruiter   Source = "recruiter"
+	SourceCompanySite Source = "company_site"
+	SourceJobFair     Source = "job_fair"
+	SourceJobBoard    Source = "job_board"
 	SourceOther       Source = "other"
 )
 
 var Sources = []Source{
-	SourceLinkedIn, SourceReferral, SourceCompanySite, SourceJobBoard, SourceRecruiter, SourceOther,
+	SourceLinkedIn, SourceWuzzuf, SourceForasna, SourceBayt, SourceIndeed, SourceGlassdoor,
+	SourceGulfTalent, SourceNaukrigulf, SourceTanqeeb, SourceFacebook, SourceReferral,
+	SourceRecruiter, SourceCompanySite, SourceJobFair, SourceJobBoard, SourceOther,
 }
 
 type WorkMode string

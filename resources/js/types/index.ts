@@ -26,7 +26,23 @@ declare module '@inertiajs/core' {
 
 // Mirrors the enums in models/application.go. The label maps also fix display order.
 export type Status = 'saved' | 'applied' | 'screening' | 'interview' | 'offer' | 'rejected' | 'ghosted';
-export type Source = 'linkedin' | 'referral' | 'company_site' | 'job_board' | 'recruiter' | 'other';
+export type Source =
+    | 'linkedin'
+    | 'wuzzuf'
+    | 'forasna'
+    | 'bayt'
+    | 'indeed'
+    | 'glassdoor'
+    | 'gulftalent'
+    | 'naukrigulf'
+    | 'tanqeeb'
+    | 'facebook'
+    | 'referral'
+    | 'recruiter'
+    | 'company_site'
+    | 'job_fair'
+    | 'job_board'
+    | 'other';
 export type WorkMode = 'onsite' | 'hybrid' | 'remote';
 export type EmploymentType = 'full_time' | 'part_time' | 'contract' | 'internship';
 export type SalaryPeriod = 'month' | 'year';
@@ -54,10 +70,20 @@ export const statusColors: Record<Status, string> = {
 
 export const sourceLabels: Record<Source, string> = {
     linkedin: 'LinkedIn',
+    wuzzuf: 'Wuzzuf',
+    forasna: 'Forasna',
+    bayt: 'Bayt',
+    indeed: 'Indeed',
+    glassdoor: 'Glassdoor',
+    gulftalent: 'GulfTalent',
+    naukrigulf: 'Naukrigulf',
+    tanqeeb: 'Tanqeeb',
+    facebook: 'Facebook',
     referral: 'Referral',
-    company_site: 'Company site',
-    job_board: 'Job board',
     recruiter: 'Recruiter',
+    company_site: 'Company site',
+    job_fair: 'Job fair',
+    job_board: 'Other job board',
     other: 'Other',
 };
 

@@ -370,7 +370,7 @@ Keep the password hash and remember token out of JSON and page props with `json:
 | id, user_id (FK), company_id (FK) | | |
 | title | string | role title |
 | job_url | string null | |
-| source | enum | `linkedin`, `referral`, `company_site`, `job_board`, `recruiter`, `other` |
+| source | enum | `linkedin`, `wuzzuf`, `forasna`, `bayt`, `indeed`, `glassdoor`, `gulftalent`, `naukrigulf`, `tanqeeb`, `facebook`, `referral`, `recruiter`, `company_site`, `job_fair`, `job_board`, `other` |
 | location | string null | |
 | work_mode | enum null | `onsite`, `hybrid`, `remote` |
 | employment_type | enum null | `full_time`, `part_time`, `contract`, `internship` |

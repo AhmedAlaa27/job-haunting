@@ -99,6 +99,20 @@ func TestApplicationsAreValidated(t *testing.T) {
 	client.AssertDatabaseEmpty("applications")
 }
 
+// The database keeps its own list of sources, so it must accept each one in models.Sources.
+func TestEverySourceCanBeSaved(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	for _, source := range models.Sources {
+		form := applicationForm("Acme", "Engineer")
+		form.Set("source", string(source))
+		client.ActingAs(&user).Post("/applications", form).AssertFlash("status", "Application added.")
+	}
+
+	client.AssertDatabaseCount("applications", len(models.Sources))
+}
+
 func TestUsersCanEditAnApplicationButNotItsStatus(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)

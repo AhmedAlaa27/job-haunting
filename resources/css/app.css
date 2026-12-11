@@ -107,6 +107,77 @@
     }
 }
 
+/*
+ * Dropdowns whose open list is drawn with the theme instead of by the operating
+ * system. Browsers without base-select keep their native list. This sits in the
+ * base layer so utility classes on a <select> still win.
+ */
+@layer base {
+    @supports (appearance: base-select) {
+        select,
+        select::picker(select) {
+            appearance: base-select;
+        }
+
+        select {
+            align-items: center;
+            gap: 0.5rem;
+            min-width: 9rem;
+            cursor: pointer;
+        }
+
+        select::picker-icon {
+            color: var(--color-gray-500);
+            transition: rotate 150ms ease-out;
+        }
+
+        select:open::picker-icon {
+            rotate: 180deg;
+        }
+
+        select::picker(select) {
+            max-height: 18rem;
+            margin-block: 0.375rem;
+            padding: 0.375rem;
+            border: 2px solid var(--color-gray-300);
+            border-radius: var(--radius-lg);
+            background: var(--color-white);
+            color: var(--color-gray-900);
+            box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+            scrollbar-width: thin;
+            scrollbar-color: var(--color-gray-300) transparent;
+        }
+
+        select option {
+            gap: 0.75rem;
+            padding: 0.4rem 0.625rem;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+        }
+
+        select option:hover,
+        select option:focus-visible {
+            background: var(--color-drop);
+        }
+
+        select option:checked {
+            background: var(--color-hero);
+            font-weight: var(--font-weight-semibold);
+        }
+
+        /* A "Source…" prompt shows on the closed dropdown, not as a row in the list. */
+        select option[value='']:disabled {
+            display: none;
+        }
+
+        /* The tick goes at the end, so every label starts at the same edge. */
+        select option::checkmark {
+            order: 1;
+            margin-left: auto;
+        }
+    }
+}
+
 /* Diagonal stripes behind a card's upcoming reminder. */
 @utility bg-stripes {
     background-image: repeating-linear-gradient(135deg, var(--color-interview) 0 8px, var(--color-stripe) 8px 16px);

@@ -16,4 +16,5 @@ var All = []db.Migration{
 	{Name: "2026_12_09_092608_create_search_documents_table", Run: createSearchDocumentsTable},
 	{Name: "2026_12_09_151759_create_google_connections_table", Run: createGoogleConnectionsTable},
 	{Name: "2026_12_09_151802_create_reminders_table", Run: createRemindersTable},
+	{Name: "2026_12_11_123914_add_sources_to_applications_table", Run: addSourcesToApplicationsTable},
 }
